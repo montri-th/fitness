@@ -122,7 +122,7 @@ export function statusPill(status, raw = '') {
  * Every view that shows numbers ends with dataset · source · date · boundary, and what one counted unit is.
  * ctx = {meta, unit}
  */
-export function provenance(ctx = {}, boundary = '') {
+export function provenance(ctx = {}, boundary = '', {trend = ''} = {}) {
   const meta = ctx.meta || {}, unit = ctx.unit || {mode: 'listed', one: 'สาขา'};
   const brands = meta.readmeCheck?.brands;
   const latest = meta.latestBranchCheck > meta.checkedOn ? ` · ตรวจเพิ่มบางสาขา ${esc(thaiDate(meta.latestBranchCheck))}` : '';
@@ -131,7 +131,7 @@ export function provenance(ctx = {}, boundary = '') {
     : unit.mode === 'all'
       ? 'รายการ = ทุกแถวในชุดข้อมูลทุกสถานะ ไม่ใช่จำนวนสาขาที่เปิด'
       : `รายการ = ${STATUS_UNIT[unit.mode] || 'แถวในชุดข้อมูล'} · นับแยกจากสาขาที่เปิดตามแหล่ง`;
-  return `<p class="hint panel-foot provenance"><span>ชุดข้อมูล CityMETER Fitness</span> · <span>แหล่ง หน้าทางการและหลักฐานรายสาขา</span> · <span>ตรวจ ${esc(thaiDate(meta.checkedOn || ''))}${latest}</span> · <span>ขอบเขต ${esc(boundary)}</span><br>${esc(clause)}</p>`;
+  return `<p class="hint panel-foot provenance"><span>ชุดข้อมูล CityMETER Fitness</span> · <span>แหล่ง หน้าทางการและหลักฐานรายสาขา${trend ? ` · ${esc(trend)}` : ''}</span> · <span>ตรวจ ${esc(thaiDate(meta.checkedOn || ''))}${latest}</span> · <span>ขอบเขต ${esc(boundary)}</span><br>${esc(clause)}</p>`;
 }
 
 /* ---------- shared fragments ---------- */
@@ -156,6 +156,15 @@ function rowMeta(r, {showArea = false, index = null, unit} = {}) {
 }
 
 /** Brand first: logo + brand, then the branch name, then where (venue · area) and status. */
+/**
+ * People aged 15–59 in the area (TS-28): the reading js/trend-view.js composed for this place, under a heading that says
+ * it is the area's context. Nothing when the file is not in yet or holds no month for the place.
+ */
+export const trendSection = ctx => (ctx?.trend?.html
+  ? `<section class="panel-section trend-section"><div class="section-heading">${heading('area', 'บริบทพื้นที่: คนอายุ 15–59 ปี')}<span class="hint">คน · ทะเบียนราษฎร</span></div>${ctx.trend.html}</section>`
+  : '');
+const trendOf = ctx => (ctx?.trend?.html ? ctx.trend.source : '');
+
 export function storeList(rows, opts = {}) {
   return `<ul class="outlet-list">${rows.map(r => {
     const brand = r.brand?.name || r.name || 'ไม่มีชื่อในแหล่งข้อมูล', branch = branchLabel(r), meta = rowMeta(r, opts);
@@ -334,7 +343,7 @@ export function renderOverview({insight, summary, overview, focusMode = 'auto', 
   const ranking = rank ? rank.replace('</section>', `${unplacedNote(overview.unplaced, unit)}</section>`) : '';
   const mix = overview.count ? `<section class="panel-section"><div class="section-heading">${heading('segment', 'รูปแบบ')}<span class="hint">${num(overview.count)} ${esc(unit.one)}ตามตัวกรอง</span></div>${groupBars(overview.mix.byGroup, overview.count, unit)}</section>` : '';
   const brands = overview.brands.length && !brandCard ? `<section class="panel-section"><div class="section-heading">${heading('brand', `แบรนด์ที่มี${unit.one}มากที่สุด`)}<span class="hint"><button type="button" class="link-button" data-action="open-charts" data-value="brands">ดูทุกแบรนด์</button></span></div>${brandChips(overview.brands, unit)}</section>` : '';
-  return `${brandCard}${aha}${metrics}${provinceList}${ranking}${mix}${brands}${brandCard ? '' : actionBar({kind: 'overview'})}${provenance(ctx, scopeText)}`;
+  return `${brandCard}${aha}${metrics}${provinceList}${ranking}${mix}${brands}${trendSection(ctx)}${brandCard ? '' : actionBar({kind: 'overview'})}${provenance(ctx, scopeText, {trend: trendOf(ctx)})}`;
 }
 
 /* ---------- Empty selections (EVID-05) ---------- */
@@ -376,7 +385,7 @@ export function renderArea(p, classOf, ctx = {}) {
     </section>
 `;
   const boundary = `${place} ${prov} (ขอบเขต CityMETER)`;
-  if (!p.count) return `${head}${provenance(ctx, boundary)}`;
+  if (!p.count) return `${head}${trendSection(ctx)}${provenance(ctx, boundary, {trend: trendOf(ctx)})}`;
   const venues = p.venues.length ? `<section class="panel-section"><div class="section-heading">${heading('venue', 'ศูนย์การค้า')}<span class="hint">${num(p.venues.length)}</span></div>
       <ul class="outlet-list">${p.venues.map(v => `<li><button type="button" class="brand-row" data-action="select-venue" data-id="${esc(v.venue.id)}">${venueLogoMarkup(v.venue, {size: 'sm', className: 'row-logo'}) || `<i class="pictogram pic-venue row-pic" aria-hidden="true"></i>`}<span class="row-text"><strong>${esc(v.venue.name)}</strong><span class="row-meta">${num(v.count)} ${esc(unit.one)}${v.venue.nameTh ? ` · ${esc(v.venue.nameTh)}` : ''}</span></span></button></li>`).join('')}</ul></section>` : '';
   return `${head}    <section class="panel-section"><div class="section-heading">${heading('brand', 'แบรนด์')}<span class="hint">${num(p.brands.length)}</span></div>${brandChips(p.brands, unit)}</section>
@@ -384,7 +393,8 @@ export function renderArea(p, classOf, ctx = {}) {
     ${venues}
     <section class="panel-section"><div class="section-heading">${heading('store', unit.mode === 'listed' ? 'สาขา' : 'รายการ')}<span class="hint">${num(p.count)}</span></div>${storeList(p.rows.slice(0, listLimit), {unit})}
       ${p.count > listLimit ? `<p class="hint">แสดง ${num(listLimit)} จาก ${num(p.count)} ${esc(unit.one)} · <button type="button" class="link-button" data-action="open-table">ดูทั้งหมดในตาราง</button></p>` : ''}</section>
-    ${provenance(ctx, boundary)}`;
+    ${trendSection(ctx)}
+    ${provenance(ctx, boundary, {trend: trendOf(ctx)})}`;
 }
 
 /* ---------- Venue (CityMETER Shopping Center registry) ---------- */

@@ -67,7 +67,9 @@ import {presetFor, applyPreset, fitPitched, fitBuilding, twoPointBearing, screen
 import {installVenueXray} from './venue-xray.js';
 import {guardRetainedTiles} from './maplibre-guard.js';
 import {buildBreadcrumb, renderBreadcrumb, breadcrumbText} from './breadcrumb.js';
-import {createCodec, createNavigator} from './shell/url.js';
+import {createCodec, createNavigator, parseTime} from './shell/url.js';
+import {LANG} from './shell/i18n.js';
+import {contextFile, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {rampLegendHTML} from './scales.js';
@@ -99,6 +101,9 @@ const state = {
   blueBuildings: false, lastPreset: '',
   // Building camera: the x-ray solid, what was framed last ({id, key, refits}) and whether the user moved the map since.
   xray: null, framed: null, userCamera: false,
+  // People aged 15–59 in the area (TS-28): Administrative Area's population file of the province, loaded the first time
+  // a view shows it; the range chip the reader chose; `t`, the period the address names (Christian era).
+  trend: {docs: new Map(), loading: new Set(), failed: new Set()}, trendChip: '', t: '',
 };
 
 /* ---------- helpers ---------- */
@@ -153,6 +158,7 @@ const nav = createNavigator(createCodec({
 function saveURL() {
   const f = values(), p = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
+  if (state.t) p.set('t', state.t);
   if (state.selectedArea) p.set('area', state.selectedArea);
   if (state.selectedVenue) p.set('venue', state.selectedVenue);
   if (state.focusAreaIds.length) p.set('areas', state.focusAreaIds.join(','));
@@ -347,6 +353,52 @@ function panelCtx() {
   return {meta: state.data.meta || {}, unit: unit(), index: state.index, filtered: NARROWING.some(k => f[k])};
 }
 
+/* ---------- people aged 15–59 in the area (TS-28) ---------- */
+/** The name a trend file's area reads under: ประเทศไทย, the province, เขต/อำเภอ and the district. */
+function trendName(at, lang = LANG) {
+  if (at === 'TH') return lang === 'en' ? 'Thailand' : 'ประเทศไทย';
+  const [code, , district] = at.split('/');
+  if (!district) { const p = provinceByCode(code); return (lang === 'en' ? p?.en : p?.th) || code; }
+  const a = areaById(district);
+  if (!a) return at;
+  return lang === 'en' && a.nameEn ? a.nameEn : `${areaWord(a.province)}${a.name}`;
+}
+/**
+ * The reading for the overview (the country, or the province of the filter) or a district, with the source for the
+ * provenance line: the area's people aged 15–59 whatever the filters, because the file counts people, never branches.
+ * Starts the load it still needs.
+ */
+function trendCtx(area) {
+  const at = trendAt({province: area ? '' : values().province, area});
+  const file = contextFile(at);
+  const doc = state.trend.docs.get(file);
+  if (!doc) { loadTrend(file); return null; }
+  const html = trendBlocks(doc, at, {chip: state.trendChip, t: state.t, nameOf: trendName, lang: LANG});
+  return html ? {html, source: trendSource(doc, LANG)} : null;
+}
+/** Fetch one file once; a failure is said once (`trend`) and the views go on without the section. */
+function loadTrend(file) {
+  const t = state.trend;
+  if (t.docs.has(file) || t.loading.has(file) || t.failed.has(file)) return;
+  t.loading.add(file);
+  fetchJSON(file, {timeout: 90000})
+    .then(doc => {
+      if (!validTrend(doc)) throw new Error(`Invalid trend file ${file}`);
+      t.docs.set(file, doc);
+      if (state.data) renderPanel();
+    })
+    // A 404 is a site that does not carry the shared file (a site that publishes only some of the demos): the section is
+    // not offered there, nothing is missing. Any other failure is said once.
+    .catch(e => { t.failed.add(file); if (e?.status !== 404) partial('trend'); console.warn('trend', e); })
+    .finally(() => t.loading.delete(file));
+}
+/** A range chip: redraw the reading with that range and keep the keyboard on the chip pressed. */
+function setTrendChip(chip) {
+  state.trendChip = chip;
+  renderPanel();
+  document.querySelector(`#panel-view [data-trend-chip="${CSS.escape(chip)}"]`)?.focus({preventScroll: true});
+}
+
 /** Rows for the province frames: current filters WITHOUT the province filter, so every frame keeps its own count. */
 function provinceScopeRows() {
   const f = {...values(), province: ''}, key = JSON.stringify(f);
@@ -379,6 +431,7 @@ function renderPanel(summary = summarize(state.rows)) {
   const {mode, id} = state.panel;
   renderCrumbs();
   const groups = state.data.groups, ctx = panelCtx();
+  if (mode === 'area' || mode === 'overview') ctx.trend = trendCtx(mode === 'area' ? areaById(id) : null);
   const common = {allRows: state.data.rows, scopeRows: state.scopeRows, index: state.index, groups, data: state.data};
   let html = '';
   if (mode === 'area') html = renderArea(buildAreaProfile(state.scopeRows, id, state.index, groups, state.data.venues), countClassOf, ctx);
@@ -817,6 +870,8 @@ function setStatus(value) {
 }
 
 function onPanelAction(event) {
+  const chip = event.target.closest('[data-trend-chip]');
+  if (chip) { setTrendChip(chip.dataset.trendChip); return; }
   const target = event.target.closest('[data-action]');
   if (!target) return;
   const {action, id, value} = target.dataset;
@@ -1448,6 +1503,7 @@ function restoreFromURL() {
   const p = nav.read();
   for (const f of FIELDS) if (p.has(f)) { const v = f === 'province' ? provinceCodeFrom(p.get(f)) : p.get(f); if (f === 'search' || [...($(f).options || [])].some(o => o.value === v)) $(f).value = v; }
   if (['count', 'mix', 'brands'].includes(p.get('view'))) state.view = p.get('view');
+  state.t = p.get('t') && parseTime(p.get('t')) ? p.get('t') : '';
   if (p.get('area') && areaById(p.get('area'))) state.selectedArea = p.get('area');
   else if (p.get('venue') && venueById(p.get('venue'))) state.selectedVenue = venueById(p.get('venue')).id;
   const areas = p.get('areas') || '';
@@ -1466,7 +1522,7 @@ function restoreFromURL() {
 /** Browser back / forward (citymeter-shell): show the level the restored address names, framed as on a fresh load. */
 function restoreFromHistory() {
   for (const f of FIELDS) $(f).value = '';
-  Object.assign(state, {view: 'count', selectedArea: '', selectedVenue: '', focusAreaIds: [], autoFocus: true, panel: overviewPanel(), history: [], buildingSel: null, framed: null});
+  Object.assign(state, {view: 'count', selectedArea: '', selectedVenue: '', focusAreaIds: [], autoFocus: true, panel: overviewPanel(), history: [], buildingSel: null, framed: null, t: ''});
   state.popup?.remove(); state.popup = null;
   refreshOptionCounts();
   restoreFromURL();
@@ -1551,6 +1607,7 @@ const PARTIAL = {
   'data/brand-logos.json': ['โลโก้แบรนด์', 'แสดงชื่อแทนโลโก้', 'Brand logos', 'Names are shown instead of logos'],
   'data/venue-logos.json': ['โลโก้สถานที่', 'แสดงชื่อแทนโลโก้', 'Venue logos', 'Names are shown instead of logos'],
   'data/venue-logo-links.json': ['โลโก้ศูนย์จากชุดข้อมูลอื่น', 'ศูนย์ที่โลโก้มาจากชุดข้อมูลอื่นแสดงชื่ออย่างเดียว', 'Centre logos from other datasets', 'Centres whose logo comes from another dataset are shown by name only'],
+  'trend': ['คนอายุ 15–59 ปีของพื้นที่', 'ไม่แสดงคนอายุ 15–59 ปีรายเดือน ตัวเลขสาขาในแผงยังครบ', 'People aged 15–59 in the area', 'The monthly count of people aged 15–59 is not shown; the branch figures in the panel are complete'],
 };
 function partial(key) {
   const words = PARTIAL[key];
