@@ -144,6 +144,22 @@
 - **ค่าที่หายไม่ใช่ 0:** เดือนที่แหล่งไม่มีจังหวัดนั้นเป็น `no_data` เดือนที่นับไม่ครบเป็น `suppressed` · พื้นที่ที่ไม่มีเดือนที่วัดได้ไม่แสดงส่วนนี้ · ไฟล์โหลดไม่สำเร็จบอกครั้งเดียว (`PARTIAL.trend`) แล้วมุมมองแสดงต่อโดยไม่มีส่วนนี้
 - **ไม่ทำ:** ไม่เรียกตัวเลขนี้ว่าลูกค้า ตลาด หรือกลุ่มเป้าหมายของสาขา · ไม่หารสาขาด้วยคน (ไม่มีอัตราต่อคน) · ไม่บวกคนของเขต/อำเภอเป็นตัวเลขใหม่
 
+## 8.2. How the area has changed (0.7.3, 2026-12-17)
+
+The country and province overviews and district panel read CityMETER Administrative Area's shared trend files at
+`../administrativearea/data/trend/`. The files are fetched on demand from the same site. Each chart has its own unit,
+range choices, table, and source and retrieval date.
+
+- **Registered population:** monthly figures from `population-pack/<province>.json` (`TH.json` for Thailand) for
+  the geography being viewed. In a district panel the population chart uses the district's own figures. The
+  existing age 15–59 chart (§8.1) shares the pack request and keeps its own measure and range controls.
+- **Annual context:** births and deaths, registered moves, people employed, and electricity sold to homes and
+  businesses. The district panel uses its province's series for these measures and labels it
+  “ข้อมูลระดับจังหวัด · <ชื่อ>”. These provincial figures describe the area, not a fitness branch's memberships, visits or sales.
+- **Definitions:** moves count notifications recorded in house registers. A move can be between provinces, so the country
+  view has no moves chart. Employment is a Labour Force Survey estimate averaged over four quarters where all four are available.
+- Missing values do not count as zero. A view with no data for the selected area offers no chart for that area.
+
 ## 9. ข้อมูลที่ไม่คัดลอก
 
 ไม่คัดลอกที่อยู่ ชั้น/ห้อง เบอร์โทร ลิงก์แผนที่ สตริงพิกัดดิบ บันทึกของนักวิจัย (`notes`, `company_research_note`, `coverage_note`) id แหล่งภายใน ข้อความ README ของชีต รายชื่อ sister brand และลิงก์ชีตหรือ registry ภายใน (`meta.excludedFields`) ลิงก์ที่เผยแพร่เป็นหน้าสาธารณะ https เท่านั้น สคริปต์ตัดลิงก์ Google Docs/Drive/Maps ทิ้งก่อนเขียนไฟล์ (`scripts/build-data.py#public_url`) ที่อยู่ใช้อ่านพื้นที่ตอนสร้างข้อมูลเท่านั้น สิ่งที่เผยแพร่คือคำบริหารที่จับคู่ได้ (`cols.words`) ไม่ใช่ที่อยู่

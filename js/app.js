@@ -69,11 +69,12 @@ import {guardRetainedTiles} from './maplibre-guard.js';
 import {buildBreadcrumb, renderBreadcrumb, breadcrumbText} from './breadcrumb.js';
 import {createCodec, createNavigator, parseTime} from './shell/url.js';
 import {LANG} from './shell/i18n.js';
-import {contextDoc, contextFile, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
+import {contextDoc as workingAgeDoc, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {rampLegendHTML} from './scales.js';
 import {cueMarkup} from './cues.js';
+import {contextSection, contextFile, contextDoc, validContext, viewFor} from './context-trends.js';
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['search', 'status', 'group', 'province', 'brand'];
@@ -88,6 +89,8 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobilePortrait = () => matchMedia('(max-width: 760px) and (orientation: portrait)').matches;
 
 const state = {
+  // Area trends are loaded once per relative file, as each view is shown.
+  context: {docs: new Map(), loading: new Set(), failed: new Set(), view: '', chip: ''},
   data: null, index: null, provincesGeo: null, frames: null,
   scopeRows: [], baseRows: [], rows: [], insight: null,
   view: 'count', page: 0,
@@ -103,7 +106,7 @@ const state = {
   xray: null, framed: null, userCamera: false,
   // People aged 15–59 in the area (TS-28): Administrative Area's population file of the province, loaded the first time
   // a view shows it; the range chip the reader chose; `t`, the period the address names (Christian era).
-  trend: {docs: new Map(), loading: new Set(), failed: new Set()}, trendChip: '', t: '',
+  workingAge: new Map(), trendChip: '', t: '',
 };
 
 /* ---------- helpers ---------- */
@@ -370,34 +373,18 @@ function trendName(at, lang = LANG) {
  */
 function trendCtx(area) {
   const at = trendAt({province: area ? '' : values().province, area});
-  const file = contextFile(at);
-  const doc = state.trend.docs.get(file);
-  if (!doc) { loadTrend(file); return null; }
+  const file = contextFile('population', at);
+  loadContext('population', file);
+  const doc = state.workingAge.get(file);
+  if (!doc) return null;
   const html = trendBlocks(doc, at, {chip: state.trendChip, t: state.t, nameOf: trendName, lang: LANG});
   return html ? {html, source: trendSource(doc, LANG)} : null;
-}
-/** Fetch one file once; a failure is said once (`trend`) and the views go on without the section. */
-function loadTrend(file) {
-  const t = state.trend;
-  if (t.docs.has(file) || t.loading.has(file) || t.failed.has(file)) return;
-  t.loading.add(file);
-  fetchJSON(file, {timeout: 90000})
-    .then(json => {
-      const doc = contextDoc(json);   // the population pack of the place holds five measures (OD-T33 ข)
-      if (!validTrend(doc)) throw new Error(`Invalid trend file ${file}`);
-      t.docs.set(file, doc);
-      if (state.data) renderPanel();
-    })
-    // A 404 is a site that does not carry the shared file (a site that publishes only some of the demos): the section is
-    // not offered there, nothing is missing. Any other failure is said once.
-    .catch(e => { t.failed.add(file); if (e?.status !== 404) partial('trend'); console.warn('trend', e); })
-    .finally(() => t.loading.delete(file));
 }
 /** A range chip: redraw the reading with that range and keep the keyboard on the chip pressed. */
 function setTrendChip(chip) {
   state.trendChip = chip;
   renderPanel();
-  document.querySelector(`#panel-view [data-trend-chip="${CSS.escape(chip)}"]`)?.focus({preventScroll: true});
+  document.querySelector(`#panel-view [data-measure="population-age-15-59"] [data-trend-chip="${CSS.escape(chip)}"]`)?.focus({preventScroll: true});
 }
 
 /** Rows for the province frames: current filters WITHOUT the province filter, so every frame keeps its own count. */
@@ -427,8 +414,45 @@ function explicitInsight() {
   return {...state.insight, areas, areaIds: areas.map(a => a.id), count: state.rows.length};
 }
 
+function contextHTML(at) {
+  const c = state.context;
+  const selected = viewFor(at, c.view);
+  loadContext(selected.id, contextFile(selected.id, at));
+  return contextSection(c.docs, at, {
+    view: c.view, chip: c.chip, t: selected.id === 'population' ? state.t : '', nameOf: trendName, lang: LANG, pending: c.loading, failed: c.failed,
+    heading: title => `<div class="section-heading"><h3>${esc(title)}</h3></div>`,
+  });
+}
+
+function loadContext(view, file) {
+  const c = state.context;
+  if (c.docs.has(file) || c.loading.has(file) || c.failed.has(file)) return;
+  c.loading.add(file);
+  fetchJSON(file, {timeout: 90000})
+    .then(json => {
+      const doc = contextDoc(view, json);
+      const valid = validContext(view, doc);
+      if (view === 'population') {
+        // Both population charts read the same pack. Keep their measures and range choices independent.
+        const workingAge = workingAgeDoc(json);
+        if (validTrend(workingAge)) state.workingAge.set(file, workingAge);
+        else if (valid) partial('trend');
+      }
+      if (!valid) throw new Error(`Invalid trend file ${file}`);
+      c.docs.set(file, doc);
+    })
+    .catch(error => {
+      c.failed.add(file);
+      if (error.status === 404) return;
+      if (view === 'population' && !state.workingAge.has(file)) partial('trend');
+      console.warn('Area trend unavailable', error);
+    })
+    .finally(() => { c.loading.delete(file); if (state.data) renderPanel(); });
+}
+
 function renderPanel(summary = summarize(state.rows)) {
   const view = $('panel-view');
+  const focusedContext = document.activeElement?.closest('#ctx-trend [data-context-view], #ctx-trend [data-trend-chip]');
   const {mode, id} = state.panel;
   renderCrumbs();
   const groups = state.data.groups, ctx = panelCtx();
@@ -454,7 +478,18 @@ function renderPanel(summary = summarize(state.rows)) {
   } else {
     $('map-aha').hidden = true;
   }
+  if (mode === 'overview') html += contextHTML(values().province || 'TH');
+  if (mode === 'area') {
+    const district = areaById(id);
+    if (district) html += contextHTML(`${district.province}/D/${district.id}`);
+  }
   view.innerHTML = html;
+  // The panel is rebuilt when an optional file arrives. Keep the active trend control focused.
+  if (focusedContext) {
+    const {contextView, trendChip} = focusedContext.dataset;
+    const selector = contextView ? `[data-context-view="${CSS.escape(contextView)}"]` : `[data-trend-chip="${CSS.escape(trendChip)}"]`;
+    view.querySelector(`#ctx-trend ${selector}`)?.focus({preventScroll: true});
+  }
   view.dataset.mode = mode;
   $('panel').dataset.mode = mode;
   const key = `${mode}:${id}:${$('province').value}:${$('brand').value}`;
@@ -871,6 +906,19 @@ function setStatus(value) {
 }
 
 function onPanelAction(event) {
+  const contextControl = event.target.closest('#ctx-trend [data-context-view], #ctx-trend [data-trend-chip]');
+  if (contextControl) {
+    const {contextView, trendChip} = contextControl.dataset;
+    if (contextView) {
+      state.context.view = contextView;
+      state.context.chip = '';
+    } else {
+      state.context.chip = trendChip;
+    }
+    contextControl.focus({preventScroll: true});
+    renderPanel();
+    return;
+  }
   const chip = event.target.closest('[data-trend-chip]');
   if (chip) { setTrendChip(chip.dataset.trendChip); return; }
   const target = event.target.closest('[data-action]');
