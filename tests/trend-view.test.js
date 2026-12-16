@@ -13,7 +13,7 @@ import {renderOverview, renderArea, trendSection} from '../js/panel.js';
 import {buildOverview, buildAreaProfile} from '../js/profile-model.js';
 import {summarizeAreaInsight} from '../js/area-insight.js';
 import {summarize, filterRows, unitWords} from '../js/model.js';
-import {CONTEXT_BASE, MEASURE, contextFile, trendAt, trendBlocks, trendSource, validTrend} from '../js/trend-view.js';
+import {CONTEXT_BASE, MEASURE, contextDoc, contextFile, trendAt, trendBlocks, trendSource, validTrend} from '../js/trend-view.js';
 
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const {doc} = readJSON('tests/fixtures/population-context-BKK.json');
@@ -21,9 +21,10 @@ const NAMES = {TH: 'ประเทศไทย', BKK: 'กรุงเทพม
 const nameOf = at => NAMES[at] || at;
 
 test('the file of a place, by its province', () => {
-  assert.equal(CONTEXT_BASE, '../administrativearea/data/trend/population/');
-  assert.equal(contextFile('TH'), '../administrativearea/data/trend/population/TH.age-15-59.json');
-  assert.equal(contextFile('BKK/D/1039'), '../administrativearea/data/trend/population/BKK.age-15-59.json');
+  assert.equal(CONTEXT_BASE, '../administrativearea/data/trend/population-pack/');
+  assert.equal(contextFile('TH'), '../administrativearea/data/trend/population-pack/TH.json');
+  assert.equal(contextFile('BKK/D/1039'), '../administrativearea/data/trend/population-pack/BKK.json');
+  assert.equal(contextDoc({schema: 'citymeter-trend-pack/1', area: 'BKK', measures: ['population', MEASURE.id], docs: {population: {}, [MEASURE.id]: doc}}), doc, 'its measure out of the pack (OD-T33 ข)');
   assert.equal(trendAt({}), 'TH');
   assert.equal(trendAt({province: 'CMI'}), 'CMI');
   assert.equal(trendAt({area: {id: '1039', province: 'BKK'}}), 'BKK/D/1039');

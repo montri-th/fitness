@@ -69,7 +69,7 @@ import {guardRetainedTiles} from './maplibre-guard.js';
 import {buildBreadcrumb, renderBreadcrumb, breadcrumbText} from './breadcrumb.js';
 import {createCodec, createNavigator, parseTime} from './shell/url.js';
 import {LANG} from './shell/i18n.js';
-import {contextFile, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
+import {contextDoc, contextFile, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {rampLegendHTML} from './scales.js';
@@ -382,7 +382,8 @@ function loadTrend(file) {
   if (t.docs.has(file) || t.loading.has(file) || t.failed.has(file)) return;
   t.loading.add(file);
   fetchJSON(file, {timeout: 90000})
-    .then(doc => {
+    .then(json => {
+      const doc = contextDoc(json);   // the population pack of the place holds five measures (OD-T33 ข)
       if (!validTrend(doc)) throw new Error(`Invalid trend file ${file}`);
       t.docs.set(file, doc);
       if (state.data) renderPanel();
