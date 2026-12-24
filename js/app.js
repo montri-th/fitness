@@ -29,15 +29,14 @@
  *
  * Buildings: the points of the scope and the CityMETER venues' registry points are joined to the focus-tier OSM
  * footprints the map draws (js/building-join.js, “จุดตกในอาคาร”; pieces of one building cut by a tile edge are one
- * building). One list per building (owner 2026-10-29: “ร้านเครือ กับ ร้านในอาคาร ให้แสดงรวมกันไม่ต้องแยก”): the
+ * building). One list per building (at the owner's request of 2026-10-29): the
  * rows linked to a venue whose point falls in it and the rows whose own points fall in it (buildingRows). A building
  * is a click target: its venue, else its one branch, else the building panel.
  *
  * The building being looked at — the open building, the open venue's building, the open branch's building
  * (focusTarget) — is drawn in the data colour and over every other building (x-ray, js/venue-xray.js), the focus
  * buildings in front of it turn see-through, and the camera looks at it in two-point perspective, zoomed to fit the
- * free part of the map, from every way in (frameFocus; owner 2026-10-29: “อย่าให้ 3d building mass ตึกอื่นบัง
- * อาคารที่กำลังดูอยู่ … 2-point perspective เสมอ zoom to fit viewport เสมอ”).
+ * free part of the map, from every way in (frameFocus; at the owner's request of 2026-10-29).
  *
  * Map clicks, in order: focus pin → the building being looked at (x-ray: frame again) → focus building → below
  * PROVINCE_FILL_MAX_ZOOM a เขต/อำเภอ of the selected จังหวัด, else a province → เขต/อำเภอ (`area-hit`, every zoom
@@ -54,7 +53,7 @@ import {renderInsightChart} from './charts.js';
 import {loadMapLibrary} from './vendors.js';
 import {installBranchPins} from './pins.js';
 import {installAreaLayers, installAreaLabels, buildAreaModel, AREA_MIN_ZOOM, PROVINCE_VIEW_MIN_ZOOM} from './map-layers.js';
-import {installProvinceLayers, buildProvinceModel, PROVINCE_FILL_MAX_ZOOM, PROVINCE_LABEL_MAX_ZOOM} from './provinces.js';
+import {installProvinceLayers, buildProvinceModel, provinceRanking, PROVINCE_FILL_MAX_ZOOM, PROVINCE_LABEL_MAX_ZOOM} from './provinces.js';
 import {createFrameStore, provinceLocator} from './frames.js';
 import {buildOverview, buildAreaProfile, buildStoreDetail, buildBuildingProfile, buildBrandProfile, buildVenueProfile, venueHome, listOrder} from './profile-model.js';
 import {renderOverview, renderArea, renderBuilding, renderStore, renderVenue, renderBrandCard, renderFilterChips, esc, num, pct, words, ADMIN_TH} from './panel.js';
@@ -137,8 +136,7 @@ const cssVar = (name, fallback = '') => getComputedStyle(document.documentElemen
 const currentBuilding = () => (state.panel.mode === 'building' ? state.buildingSel : null);
 /**
  * A venue, a building and a branch with a point are looked at in two-point perspective (eye), framed to the free
- * part of the map (owner 2026-10-29 19:47: “อาคารที่เลือก หรือ on focus ให้แสดงด้วยมุมมอง 2-point perspective เสมอ
- * zoom to fit viewport เสมอ”).
+ * part of the map (at the owner's request of 2026-10-29).
  */
 const twoPoint = () => state.panel.mode === 'building' || (state.panel.mode === 'venue' && hasVenuePoint(venueById(state.panel.id)))
   || (state.panel.mode === 'store' && hasPoint(rowById(state.panel.id)));
@@ -212,6 +210,8 @@ function update({fit = false} = {}) {
     state.areaModel = buildAreaModel(state.scopeRows, state.index, {province: f.province, unit: unit().one});
     update.modelScope = state.scopeRows; update.modelProvince = f.province;
   }
+  // The panel's province list and the legend read the model of the filters just chosen, not of the last map update.
+  state.provinceModel = provinceModelNow();
 
   // Keep the panel honest: drop a branch or building that left the filtered scope.
   const fallback = () => (area ? {mode: 'area', id: area.id} : venue ? {mode: 'venue', id: venue.id} : overviewPanel());
@@ -394,12 +394,12 @@ function provinceScopeRows() {
   if (key !== provinceScopeRows.key) { provinceScopeRows.key = key; provinceScopeRows.rows = filterRows(state.data.rows, f); }
   return provinceScopeRows.rows;
 }
-function provinceSummaries() {
-  try {
-    const list = state.provinceModel?.provinces || (state.provincesGeo?.features?.length ? buildProvinceModel(provinceScopeRows(), state.provincesGeo, {unit: unit().one}).provinces : []);
-    return list.filter(p => p.count > 0).sort((a, b) => b.count - a.count || COLLATOR.compare(a.name, b.name));
-  } catch { return []; }
+/** The province frames under the filters as they stand now (null without the outlines); `update` calls it before the panel is drawn. */
+function provinceModelNow() {
+  try { return state.provincesGeo?.features?.length ? buildProvinceModel(provinceScopeRows(), state.provincesGeo, {unit: unit().one}) : null; } catch { return null; }
 }
+/** The panel's province list. */
+const provinceSummaries = () => provinceRanking(state.provinceModel || provinceModelNow());
 
 /** Rows of each status under the current filters (status counts apart; nothing is added across statuses). */
 function statusCounts() {
@@ -672,7 +672,7 @@ function mergeRows(first, more) {
 }
 
 /**
- * One list per building (owner 2026-10-29: “ร้านเครือ กับ ร้านในอาคาร ให้แสดงรวมกันไม่ต้องแยก”): the rows the sheet
+ * One list per building (at the owner's request of 2026-10-29): the rows the sheet
  * links to a CityMETER venue whose registry point falls in the building, and the rows whose own points fall in it.
  * Display only — never an area count.
  */
@@ -781,7 +781,7 @@ const xrayColors = () => ({fill: cssVar('--map-active-layer', '#347DA8'), stroke
 
 /**
  * Highlight, eye-view scene and x-ray of the building being looked at (after every join or selection change).
- * Owner 2026-10-29: “อย่าให้ 3d building mass ตึกอื่นบังอาคารที่กำลังดูอยู่” — the building is drawn over every
+ * At the owner's request of 2026-10-29 — the building is drawn over every
  * other building (js/venue-xray.js) and the focus buildings standing in front of it turn see-through
  * (js/massing.js#setScene, SCENE.eye).
  */

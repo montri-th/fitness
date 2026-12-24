@@ -23,7 +23,7 @@ test('brand logos: one checked file per brand, bytes as recorded, public links o
     // A display file that is not the original says what was done to it.
     if (r.sha256 !== r.original.sha256) assert.ok(r.transformations.length, `${r.name}: derived file without a recorded operation`);
     for (const t of r.transformations) assert.ok(!/recolou?r|trace|upscal/i.test(t.operation), t.operation);
-    assert.ok(publicURL(r.sourcePage), `${r.name}: public https source page`);
+    assert.ok(publicURL(r.sourcePage) || (/^[a-z0-9.-]+$/.test(r.sourceSite || '') && r.sourceWithheld), `${r.name}: public https source page, or its site and why the link is withheld`);
     if (r.surfaceNote) assert.match(r.surfaceNote, /library surface/);
   }
   const text = readFileSync(new URL('../data/brand-logos.json', import.meta.url), 'utf8');

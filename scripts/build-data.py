@@ -5,7 +5,7 @@ Inputs (internal, never committed):
   --export   text export of “CityMETER Fitness Thailand — Research Master 2026-10-26” (one CSV block per tab, each
              headed by '## Sheet name: <tab>'); tabs read: 00_README, 01_BRANDS, 02_STORES, 07_SHOPPING_CENTERS,
              11_COMPANIES, 12_RELATIONSHIPS, 13_SOURCES, 14_NETWORK_COVERAGE, 15_SISTER_BRANDS
-  --api      production base info responses with receipts (base-lv0.json, base-{province uuid}.json, *.meta.json)
+  --api      production base info responses with receipts (base-lv0.json, base-{province id}.json, *.meta.json)
   --ogd      OpenGISData-Thailand districts.geojson + subdistricts.geojson at commit fafcea1 (English names, postcodes)
   --geom     production SUBDISTRICT geometry responses (+ .meta.json receipts) for the points that sit near a district edge
 Public inputs (in the repository):
@@ -35,6 +35,8 @@ import argparse, collections, csv, datetime, hashlib, io, json, math, os, re, sy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from admin_text import Gazetteer, resolve, address_province, postcode_provinces  # noqa: E402
+from publication_filter import clean  # noqa: E402  (contact data and service addresses never reach a published file)
+from service_receipts import area_codes, digest, published  # noqa: E402
 
 EDGE_M = 150
 
@@ -347,6 +349,10 @@ def main():
     # carry comes from the registry snapshot by its registry id (common_retail_venue_ids). Keys: the CityMETER UUID
     # (citymeter_shopping_center_id) and the registry id, both pointing at one venue.
     venues, venue_index, venue_logo_files = [], {}, {}
+    # A venue keeps the id its page address has (data/fitness.json as it stands): since its release 0.21.5 the registry no
+    # longer publishes the CityMETER id beside its own.
+    standing = os.path.join(a.out, 'data', 'fitness.json')
+    published_ids = {v['scId']: v['id'] for v in json.load(open(standing, encoding='utf-8'))['venues'] if v.get('scId')} if os.path.exists(standing) else {}
     ROLE_POINT = 'host_registry_reference_point_not_shopfront_or_entrance'
 
     def add_venue(rec):
@@ -377,7 +383,7 @@ def main():
         if uuid and r.get('citymeterId') and r['citymeterId'] != uuid:
             sys.exit(f'venue {rid}: CityMETER UUID in the sheet {uuid} ≠ registry {r["citymeterId"]}')
         located = bool(r.get('located')) and r.get('lat') is not None and r.get('lon') is not None
-        rec = {'id': r.get('citymeterId') or rid, 'scId': rid, 'name': text(r.get('nameEn')) or text(r.get('name')),
+        rec = {'id': published_ids.get(rid) or r.get('citymeterId') or rid, 'scId': rid, 'name': text(r.get('nameEn')) or text(r.get('name')),
                'nameTh': text(r.get('nameTh')) if text(r.get('nameTh')) != (text(r.get('nameEn')) or text(r.get('name'))) else '',
                'latitude': None, 'longitude': None, 'district': '', 'districtTh': '',
                'type': text(r.get('venueType')), 'format': '', 'role': ROLE_POINT if located else 'registry_identity_without_reference_point',
@@ -619,7 +625,7 @@ def main():
     public_company_ids.update(b[role] for b in brands for role in ('operator', 'owner', 'parent'))
     public_companies = [c for c in companies if c['id'] not in outlet_companies or c['id'] in public_company_ids]
 
-    receipts = {f: json.load(open(os.path.join(a.api, f))) for f in sorted(os.listdir(a.api)) if f.endswith('.meta.json')}
+    receipts = published(a.api, area_codes(a.api))
     meta = {
         'dataset': 'CityMETER Fitness', 'datasetTh': 'ฟิตเนสและสตูดิโอในประเทศไทย',
         'registryId': 'research.TH.fitness', 'registryRole': 'Location · TH',
@@ -650,7 +656,7 @@ def main():
             'districts': 'CityMETER production base info (lv0/lv1 retrieved %s) + district outlines of data/frames/{CODE}.json' % min(m['retrievedAt'][:10] for m in receipts.values()),
             'englishNames': 'OpenGISData-Thailand districts.geojson / subdistricts.geojson @ fafcea1 (CC BY 4.0) — address reading only',
             'receipts': len(receipts),
-            'receiptsSha256': hashlib.sha256(json.dumps(receipts, sort_keys=True).encode()).hexdigest(),
+            'receiptsSha256': digest(receipts),
         },
         'logos': {'brands': '01_BRANDS logo_status + 16_BRAND_LOGOS (data/brand-logos.json, scripts/build-logos.py)',
                   'venues': 'venue logos of the linked venues from the CityMETER Shopping Centers registry snapshot (data/venue-logos.json)'},
@@ -725,14 +731,14 @@ def main():
                             'sourcePage': public_url(lg.get('sourcePage')), 'assetURL': public_url(lg.get('assetURL')), 'checkedOn': lg.get('checkedOn', '')})
     os.makedirs(os.path.join(a.out, 'data'), exist_ok=True)
     with open(os.path.join(a.out, 'data', 'venue-logos.json'), 'w', encoding='utf-8') as fh:
-        json.dump({'meta': {'asOf': registry.logos.get('meta', {}).get('asOf', '') if a.registry else '', 'count': len(venue_logos),
+        json.dump(clean({'meta': {'asOf': registry.logos.get('meta', {}).get('asOf', '') if a.registry else '', 'count': len(venue_logos),
                             'source': 'CityMETER Shopping Centers & Retail Venues registry, tab 10_VENUE_LOGOS (public snapshot): original bytes when display-sized, else a recorded uniform downscale (original SHA-256 kept)',
                             'rights': 'เครื่องหมายเป็นของเจ้าของแต่ละราย การแสดงเพื่อระบุสถานที่ไม่ใช่ใบอนุญาตเครื่องหมายการค้า',
                             'backgroundRule': 'transparent marks on #E5E9E6, light transparent marks on #182327, opaque files on #FFFFFF (registry rule); colours and proportions unchanged'},
-                   'logos': venue_logos}, fh, ensure_ascii=False, separators=(',', ':'))
+                   'logos': venue_logos}, 'data/venue-logos.json'), fh, ensure_ascii=False, separators=(',', ':'))
     path = os.path.join(a.out, 'data', 'fitness.json')
     with open(path, 'w', encoding='utf-8') as fh:
-        json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
+        json.dump(clean(out, 'data/fitness.json'), fh, ensure_ascii=False, separators=(',', ':'))
     print('data/fitness.json', n, 'rows', os.path.getsize(path), 'bytes')
     print(json.dumps(meta['counts'], ensure_ascii=False))
     print('conflicts', json.dumps(conflicts, ensure_ascii=False))

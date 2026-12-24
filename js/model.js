@@ -87,12 +87,13 @@ export function decodeDataset(json, index) {
     // A linked venue without a registry reference point (registry identity only) gives no point.
     const pt = point.get(i) || (venue && Number.isFinite(venue.latitude) && Number.isFinite(venue.longitude) ? {lat: venue.latitude, lon: venue.longitude, role: 'host_registry_reference_point'} : null);
     const seg = segments[c.segment[i]] || {id: '', th: ''};
+    const from = json.urls[c.url[i]] || '', proof = json.urls[c.statusUrl[i]] || ''; // a link, or {site, withheld} where the link itself carries a contact detail
     const row = {
       id: c.key[i], name: c.name[i] || '', index: i,
       group: group.index, groupId: group.id, series: group.series, family: FAMILY[group.id] || 'studio', segment: seg.id, segmentTh: seg.th,
       brand, venue,
       status: V.status?.[c.status[i]] || 'listed', statusRaw: V.statusRaw?.[c.statusRaw[i]] || '',
-      sourceType: V.sourceTypes?.[c.source[i]] || '', url: c.url[i] >= 0 ? json.urls[c.url[i]] : '', statusUrl: c.statusUrl[i] >= 0 ? json.urls[c.statusUrl[i]] : '',
+      sourceType: V.sourceTypes?.[c.source[i]] || '', url: typeof from === 'string' ? from : '', urlSite: from.site || '', statusUrl: typeof proof === 'string' ? proof : '', statusUrlSite: proof.site || '',
       checked: c.checked[i] || '',
       area, province, admin: V.admin?.[c.admin[i]] || 'none', how: V.how?.[c.how[i]] || '', words: c.words[i] || '',
       longitude: pt ? pt.lon : null, latitude: pt ? pt.lat : null, pointRole: pt ? pt.role : '',

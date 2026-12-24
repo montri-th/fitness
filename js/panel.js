@@ -41,6 +41,17 @@ export function link(url, label, cls = 'source-link') {
   return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener">${esc(label)}</a>` : '';
 }
 
+/**
+ * A source link — or, where the page's own address carries a telephone number, an e-mail address, a LINE account or a
+ * personal account, the site's name and why no link is shown (scripts/contact_rule.py, scripts/publication_filter.py).
+ */
+export function sourceLink(row, field, label, cls) {
+  const site = row?.[`${field}Site`];
+  if (row?.[field]) return link(row[field], label, cls);
+  if (!site) return '';
+  return `<span class="source-withheld"><span class="source-site" translate="no">${esc(site)}</span> <span class="hint">ชื่อเว็บไซต์ของแหล่งที่ทะเบียนอ้าง</span><br><span class="hint">ไม่แสดงลิงก์ เพราะที่อยู่ของหน้านั้นมีข้อมูลติดต่อ</span></span>`;
+}
+
 export function thaiDate(iso) {
   if (!/^\d{4}-\d{2}-\d{2}/.test(iso || '')) return iso || '';
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
@@ -225,13 +236,14 @@ function companyItems(list) {
   const by = new Map();
   for (const c of list) {
     const key = `${c.company.id}|${c.of?.id || ''}`;
-    const e = by.get(key) || {company: c.company, of: c.of, roles: [], urls: []};
+    const e = by.get(key) || {company: c.company, of: c.of, roles: [], urls: [], site: ''};
     const role = ROLE_TH[c.type] || 'บริษัทที่เกี่ยวข้อง';
     if (!e.roles.includes(role)) e.roles.push(role);
     if (c.url && !e.urls.includes(c.url)) e.urls.push(c.url);
+    if (c.urlSite) e.site = c.urlSite;
     by.set(key, e);
   }
-  return [...by.values()].map(e => `<li><span class="company-role">${esc(e.roles.join(' · '))}</span> <strong>${esc(e.company.name)}</strong>${e.company.jurisdiction ? ` <small>(${esc(e.company.jurisdiction === 'Thailand' ? 'ไทย' : e.company.jurisdiction)})</small>` : ''}${e.of ? ` <small>ใน ${esc(e.of.name)}</small>` : ''} ${e.urls.map((u, i) => link(u, e.urls.length > 1 ? `หลักฐาน ${i + 1}` : 'หลักฐาน')).join(' ')}</li>`).join('');
+  return [...by.values()].map(e => `<li><span class="company-role">${esc(e.roles.join(' · '))}</span> <strong>${esc(e.company.name)}</strong>${e.company.jurisdiction ? ` <small>(${esc(e.company.jurisdiction === 'Thailand' ? 'ไทย' : e.company.jurisdiction)})</small>` : ''}${e.of ? ` <small>ใน ${esc(e.of.name)}</small>` : ''} ${e.urls.map((u, i) => link(u, e.urls.length > 1 ? `หลักฐาน ${i + 1}` : 'หลักฐาน')).join(' ')}${e.urls.length ? '' : sourceLink({urlSite: e.site}, 'url')}</li>`).join('');
 }
 
 export function renderBrandCard(p, ctx = {}) {
@@ -254,7 +266,7 @@ export function renderBrandCard(p, ctx = {}) {
       ${related}
       <details class="source-details"><summary>บริษัทและแหล่ง</summary>
         <dl class="facts"><dt>บริษัท</dt><dd>${companies}</dd>
-        <dt>แหล่ง</dt><dd>${link(b.url, 'เว็บไซต์ทางการ') || 'ไม่มีลิงก์สาธารณะ'}${b.checkedOn ? ` · ตรวจ ${esc(thaiDate(b.checkedOn))}` : ''}</dd></dl></details>
+        <dt>แหล่ง</dt><dd>${sourceLink(b, 'url', 'เว็บไซต์ทางการ') || 'ไม่มีลิงก์สาธารณะ'}${b.checkedOn ? `${b.url || !b.urlSite ? ' · ' : ''}ตรวจ ${esc(thaiDate(b.checkedOn))}` : ''}</dd></dl></details>
       <div class="detail-actions"><button type="button" class="btn quiet" data-action="clear-filter" data-id="brand">ดูทุกแบรนด์</button></div>
     </section>`;
 }
@@ -476,14 +488,14 @@ export function renderStore(d, ctx = {}) {
   const point = coords
     ? `<span class="data-number">${esc(coords)}</span><br><span class="hint">${esc(POINT_ROLE_TH[r.pointRole] || 'จุดที่แหล่งเผยแพร่')}${attribution ? ` · ${link(attribution.url, attribution.provider)} (${esc(attribution.license)})` : ''}</span>${ownerHost}`
     : '<span>แหล่งไม่เผยแพร่พิกัด</span><br><span class="hint">จึงไม่มีหมุดบนแผนที่ สาขายังนับอยู่ในพื้นที่ตามที่อยู่</span>';
-  const statusUrl = r.statusUrl && r.statusUrl !== r.url ? ` · ${link(r.statusUrl, 'ดูหลักฐานประกอบ')}` : '';
+  const statusUrl = r.statusUrl && r.statusUrl !== r.url ? ` · ${link(r.statusUrl, 'ดูหลักฐานประกอบ')}` : r.statusUrlSite && r.statusUrlSite !== r.urlSite ? sourceLink(r, 'statusUrl') : '';
   return `<section class="detail-head store">
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
       <div class="identity">${brandLogoMarkup(r.brand, {size: 'lg', decorative: false})}<div>
         <p class="eyebrow eyebrow-cue">${cueMarkup(r.series)}${esc(d.group?.th || '')}${r.segmentTh && r.segmentTh !== d.group?.th ? ` · ${esc(r.segmentTh)}` : ''}</p>
         <h2>${r.brand ? `<button type="button" class="link-button title-link" data-action="filter-brand" data-value="${esc(r.brand.id)}" title="ดูทุกสาขาของแบรนด์นี้">${esc(brandName)}</button>` : esc(brandName)}</h2>
         ${branch ? `<p class="branch-name">${esc(branch)}</p>` : ''}</div></div>
-      <p class="store-status">${statusPill(r.status, r.statusRaw)}${r.url ? ` ${link(r.url, 'ดูหลักฐานสาขา', 'source-link chip-link')}` : ''}</p>
+      <p class="store-status">${statusPill(r.status, r.statusRaw)}${r.url ? ` ${link(r.url, 'ดูหลักฐานสาขา', 'source-link chip-link')}` : ''}</p>${r.url ? '' : sourceLink(r, 'url')}
       <div class="fact-chips">${areaChip}${venueChip}${buildingChip}${coords ? '' : '<span class="fact-chip is-quiet" title="แหล่งไม่เผยแพร่พิกัด จึงไม่มีหมุดบนแผนที่">ไม่มีพิกัดจากแหล่ง</span>'}</div>
       ${actionBar({kind: 'store', row: r, area: d.area ? {place: `${w.area}${d.area.name}`, province: prov} : r.province ? {place: '', province: prov} : null,
         point: hasPoint(r) ? {lat: r.latitude, lon: r.longitude, role: host || externalHost ? 'host' : 'point'} : null})}

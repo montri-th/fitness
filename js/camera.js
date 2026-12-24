@@ -23,10 +23,9 @@
  * a flat view, so fitPitched starts from that answer and zooms out in 0.1 steps
  * until every corner of the box projects inside the padded viewport.
  *
- * Building view (owner instruction for CityMETER · Shopping centers 2026-10-25 18:49, “tap a pin
- * or a building → the 3D building in two-point perspective, zoomed to fit the viewport, always”,
- * and for Fitness 2026-10-29 19:47, “อาคารที่เลือก หรือ on focus ให้แสดงด้วยมุมมอง 2-point
- * perspective เสมอ zoom to fit viewport เสมอ”; module shared with Shopping centers): fitBuilding
+ * Building view (at the owner's request, for CityMETER · Shopping centers 2026-10-25 and Fitness
+ * 2026-10-29: a tap on a pin or a building shows the 3D building in two-point perspective, zoomed to
+ * fit the viewport, always; module shared with Shopping centers): fitBuilding
  * turns the eye camera corner-on to the building — bearing = dominant wall direction + 45°, so two
  * faces and two vanishing points show — and re-centres and zooms until the projected box of every
  * footprint and roof vertex fills the free part of the map (below the toolbar, above the bottom
