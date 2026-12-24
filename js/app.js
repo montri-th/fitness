@@ -61,6 +61,7 @@ import {renderOverview, renderArea, renderBuilding, renderStore, renderVenue, re
 import {configureLogos, brandLogoMarkup, venueLogoMarkup, logoCoverage} from './logos.js';
 import {branchLabel} from './ask.js';
 import {joinBuildings} from './building-join.js';
+import {installSiteCampus} from './shell/venue-campus.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, VENUE_XRAY_BEFORE} from './map-style.js';
 import {installMassing, outerRings} from './massing.js';
 import {presetFor, applyPreset, fitPitched, fitBuilding, twoPointBearing, screenBounds, BUILDING_MAX_ZOOM} from './camera.js';
@@ -189,7 +190,7 @@ function applyTheme() {
 }
 
 function disposeSpatial() {
-  for (const k of ['xray', 'massing', 'pins']) { try { state[k]?.dispose(); } catch (e) { console.warn('dispose', k, e); } state[k] = null; }
+  for (const k of ['campus', 'xray', 'massing', 'pins']) { try { state[k]?.dispose(); } catch (e) { console.warn('dispose', k, e); } state[k] = null; }
   state.areaLayers = null; state.provinceLayers = null; state.join = null; refreshJoin.key = ''; syncFocusBuilding.key = '';
 }
 
@@ -736,10 +737,33 @@ function highlightIds() {
 }
 
 /**
+ * The open mall, the open branch, or the branches of the open building: what js/shell/venue-campus.js looks for a mall
+ * site at. A branch linked to a mall of the registry is looked for at that mall; any other at its own point.
+ */
+function campusPlaces() {
+  const {mode, id} = state.panel;
+  const at = (key, p, province, rowIds, siteId) => ({id: siteId || key, ...(siteId ? {siteId} : {}), label: '', lon: p.longitude, lat: p.latitude, province: province || '', rowIds});
+  if (mode === 'venue') { const v = venueById(id); return v && hasVenuePoint(v) ? [at(v.id, v, homeOf(v).province, [], v.scId)] : []; }
+  const rows = mode === 'building' ? buildingRows(state.buildingSel?.key) : mode === 'store' ? [rowById(id)].filter(Boolean) : [], out = new Map();
+  for (const r of rows) {
+    const p = r.venue?.scId && hasVenuePoint(r.venue) ? at('', r.venue, r.province, [r.id], r.venue.scId) : hasPoint(r) ? at(r.id, r, r.province, [r.id], '') : null;
+    if (p && !out.has(p.id)) out.set(p.id, p);
+  }
+  return [...out.values()].slice(0, 60);
+}
+
+/**
  * Drawn shape of the building being looked at: x-ray features, outer rings with heights, and fit points — the
  * pieces as the focus tier draws them at building zoom (≥ 18), not as drawn at the zoom the camera starts from.
+ * In a mall with a checked site it is every building of the site, for the open mall and for a branch in it.
  */
 function focusShape(target = focusTarget()) {
+  const site = target ? state.campus?.features() || [] : [];
+  if (site.length) {
+    const features = site.map(f => ({type: 'Feature', geometry: f.geometry, properties: {height: f.properties.display_height_m, base: f.properties.display_base_m}}));
+    const rings = features.flatMap(f => outerRings(f).map(ring => ({ring, height: Number(f.properties.height) || 3})));
+    return {features, rings, points: rings.flatMap(({ring, height}) => ring.flatMap(([lng, lat]) => [[lng, lat, 0], [lng, lat, height]])), key: `site:${site[0].properties.mall_ids[0]}:${site.length}`};
+  }
   const features = target?.refs.length ? state.massing?.featuresOf(target.refs) || [] : [];
   const rings = features.flatMap(f => outerRings(f).map(ring => ({ring, height: Number(f.properties.height) || 3})));
   let points = features.length ? state.massing?.fitPointsOf(features.map(f => f.id), 18) || [] : [];
@@ -837,11 +861,11 @@ function refitOnNewBuilding() {
 
 function applyJoin() {
   refreshJoin();
-  const n = state.massing?.setHighlight(highlightIds()) || 0;
-  state.blueBuildings = n > 0;
+  const n = state.massing?.setHighlight(highlightIds()) || 0, site = (state.campus?.features() || []).length > 0;
+  state.blueBuildings = n > 0 || site;
   document.querySelector('.map-panel')?.classList.toggle('has-open-building', state.blueBuildings);
   const label = $('legend-building-label');
-  if (label) label.textContent = currentBuilding() ? 'อาคารที่เปิดอยู่' : state.panel.mode === 'venue' ? 'อาคารที่จุดของศูนย์การค้าตก' : 'อาคารที่จุดของสาขาตก';
+  if (label) label.textContent = site ? 'อาคารของศูนย์ทั้งไซต์' : currentBuilding() ? 'อาคารที่เปิดอยู่' : state.panel.mode === 'venue' ? 'อาคารที่จุดของศูนย์การค้าตก' : 'อาคารที่จุดของสาขาตก';
   if (panelSpatialSig() !== state.renderedSig) {
     renderPanel();
     // A venue's list grows with the rows of its building: the pins, the counter and the table follow it.
@@ -1266,7 +1290,8 @@ function updateSpatialLayers() {
   const anchorPoints = target ? [target.anchor] : venue && hasVenuePoint(venue) ? [[venue.longitude, venue.latitude]]
     : (state.selectedArea ? [areaById(state.selectedArea)] : state.focusIds.map(areaById)).filter(Boolean).map(r => r.label).filter(Array.isArray);
   const anchors = anchorPoints.length ? anchorPoints : [state.map.getCenter().toArray()];
-  state.massing?.update({regions: massingRegions(), hosts: [], anchors, enabled: true, city: state.view3d, zoom: state.map.getZoom(), latitude: state.map.getCenter().lat})?.catch(e => console.warn('Massing', e));
+  state.campus?.update({places: campusPlaces()});
+  state.massing?.update({regions: massingRegions(), hosts: (state.campus?.rings() || []).map(ring => ({ring, joined: true})), anchors, enabled: true, city: state.view3d, zoom: state.map.getZoom(), latitude: state.map.getCenter().lat})?.catch(e => console.warn('Massing', e));
   applyJoin();
   state.pins?.layout();
 }
@@ -1369,6 +1394,9 @@ function installSpatialLayers() {
     tileUrl: t => (state.tileTemplate ? state.tileTemplate.replace('{z}', t.z).replace('{x}', t.x).replace('{y}', t.y) : ''),
     onResult: result => { $('map-status').dataset.massing = `${result.features || 0}`; applyJoin(); },
   });
+  // The whole campus of the open mall, or of the mall the open branch stands in: every building of its checked site (js/shell/venue-campus.js).
+  state.campus = installSiteCampus(map, {fetchJSON, beforeId: MASSING_BEFORE, colors: xrayColors,
+    onChange: () => updateSpatialLayers(), onError: e => console.warn('Venue sites unavailable', e?.message || e)});
   // The building being looked at, drawn over every other building and over road names (below place labels and pins).
   try { state.xray = installVenueXray(map, {beforeId: VENUE_XRAY_BEFORE, colors: xrayColors()}); }
   catch (e) { state.xray = null; console.warn('Building x-ray unavailable', e); }
