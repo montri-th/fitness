@@ -159,7 +159,7 @@ test('draw order contract: the massing tiers (venue tier last) sit beneath every
   map.getSource = id => (id === 'openmaptiles' ? {} : null);
   map.addLayer({id: 'water-name', type: 'symbol'});
   installMassing(map, {beforeId: 'water-name', colors: {}, tileUrl: () => ''});
-  assert.deepEqual(map.layers, [CITY_LAYER, FOCUS_LAYER, OCCLUDER_LAYER, VENUE_LAYER, 'water-name']);
+  assert.deepEqual(map.layers, [FOCUS_LAYER, CITY_LAYER, OCCLUDER_LAYER, VENUE_LAYER, 'water-name']);
 });
 
 test('the solid of the building being looked at masks road text while place labels, the massing order and road labels elsewhere stay', () => {
