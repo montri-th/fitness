@@ -1,0 +1,13 @@
+{
+ "schema": "citymeter-freshness/1",
+ "demo": "fitness",
+ "builtOn": "2026-12-25",
+ "sources": [
+  {"id": "branches", "th": "สาขาฟิตเนสและสตูดิโอ · ทะเบียนวิจัย CityMETER", "en": "Fitness branches and studios · CityMETER research register", "cycle": "round", "newest": "2026-10-26", "readOn": "2026-11-09", "lateAfterDays": 365, "lane": "B", "uses": ["count", "map", "answer", "ranking"], "from": {"newest": "data/fitness.json#meta.asOf", "readOn": "data/fitness.json#meta.latestBranchCheck", "cycle": "DATA_METHOD.md: “Fitness Thailand — Research Master”"}},
+  {"id": "civil-register", "th": "คนในทะเบียนราษฎรรายเดือน · กรมการปกครอง", "en": "Registered population by month · Department of Provincial Administration", "cycle": "monthly", "newest": null, "readOn": null, "lateAfterDays": 75, "lane": "A", "uses": ["population", "population-age-15-59"], "of": {"demo": "administrativearea", "source": "civil-register"}},
+  {"id": "births-moves", "th": "การเกิด การตาย และการย้ายตามทะเบียนบ้าน รายปี · กรมการปกครอง ผ่านสำนักงานสถิติแห่งชาติ", "en": "Births, deaths and registered moves by year · Department of Provincial Administration, through the National Statistical Office", "cycle": "yearly", "newest": null, "readOn": null, "lateAfterDays": 550, "lane": "B", "uses": ["births-deaths", "moves"], "of": {"demo": "administrativearea", "source": "births-moves"}},
+  {"id": "employment", "th": "ผู้มีงานทำรายจังหวัด เฉลี่ยทั้งปี · สำนักงานสถิติแห่งชาติ", "en": "People employed by province, mean of the year · National Statistical Office", "cycle": "yearly", "newest": null, "readOn": null, "lateAfterDays": 550, "lane": "B", "uses": ["employment"], "of": {"demo": "administrativearea", "source": "employment"}},
+  {"id": "electricity", "th": "ไฟฟ้าที่บ้านและกิจการใช้ รายจังหวัดรายปี · กระทรวงพลังงาน", "en": "Electricity sold to homes and businesses, by province and year · Ministry of Energy", "cycle": "yearly", "newest": null, "readOn": null, "lateAfterDays": 550, "lane": "B", "uses": ["electricity-residential", "electricity-business"], "of": {"demo": "administrativearea", "source": "electricity"}}
+ ],
+ "noFigures": {"data/area-index.json": "outlines and names of areas and lines", "data/brand-logos.json": "logos", "data/provinces.geojson": "outlines and names of areas and lines", "data/venue-logo-links.json": "logos", "data/venue-logos.json": "logos"}
+}

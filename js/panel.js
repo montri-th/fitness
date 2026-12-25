@@ -497,6 +497,7 @@ export function renderStore(d, ctx = {}) {
         ${branch ? `<p class="branch-name">${esc(branch)}</p>` : ''}</div></div>
       <p class="store-status">${statusPill(r.status, r.statusRaw)}${r.url ? ` ${link(r.url, 'ดูหลักฐานสาขา', 'source-link chip-link')}` : ''}</p>${r.url ? '' : sourceLink(r, 'url')}
       <div class="fact-chips">${areaChip}${venueChip}${buildingChip}${coords ? '' : '<span class="fact-chip is-quiet" title="แหล่งไม่เผยแพร่พิกัด จึงไม่มีหมุดบนแผนที่">ไม่มีพิกัดจากแหล่ง</span>'}</div>
+      ${d.lone && !buildingChip ? `<p class="hint"><i class="pictogram pic-building" aria-hidden="true"></i> ${esc(d.lone)}</p>` : ''}
       ${actionBar({kind: 'store', row: r, area: d.area ? {place: `${w.area}${d.area.name}`, province: prov} : r.province ? {place: '', province: prov} : null,
         point: hasPoint(r) ? {lat: r.latitude, lon: r.longitude, role: host || externalHost ? 'host' : 'point'} : null})}
       <details class="source-details"><summary>แหล่ง สถานะ และพิกัด</summary>
