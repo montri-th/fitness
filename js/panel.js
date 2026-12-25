@@ -34,7 +34,7 @@ export const num = n => NUMBER.format(n);
 export const pct = (part, whole) => (!whole ? '—' : part && Math.round((part / whole) * 100) === 0 ? '<1%' : `${NUMBER.format(Math.round((part / whole) * 100))}%`);
 /** A number and its unit never split across lines in running text. */
 const nw = html => `<span class="nowrap">${html}</span>`;
-const safeURL = value => { try { const u = new URL(value); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+const safeURL = value => { try { const u = new URL(value); return u.protocol === 'https:' && !/(^|\.)github(usercontent)?\.com$/.test(u.hostname) ? u.href : ''; } catch { return ''; } };
 
 export function link(url, label, cls = 'source-link') {
   const u = safeURL(url);
