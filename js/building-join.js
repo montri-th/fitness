@@ -10,7 +10,7 @@
  * What it is: "จุดตกในอาคาร" — the point the source published falls inside the outline. What it is
  * not: a verified located-inside relationship, an address, a floor or a unit. The result only (a) answers a
  * click on a building, (b) names the building being looked at (camera, x-ray) and (c) lists the rows of one
- * building together (owner 2026-10-29: “ร้านเครือ กับ ร้านในอาคาร ให้แสดงรวมกันไม่ต้องแยก”): rows the sheet
+ * building together (at the owner's request of 2026-10-29): rows the sheet
  * links to a CityMETER venue whose registry point falls in the building, and rows whose own points fall in it,
  * in one list (joinBuildings + js/app.js#buildingRows). It never changes an area count.
  */

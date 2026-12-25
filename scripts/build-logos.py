@@ -23,6 +23,9 @@ import argparse, csv, hashlib, io, json, os, re, shutil, sys
 
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from publication_filter import clean  # noqa: E402  (contact data and service addresses never reach a published file)
+
 MAX_EDGE, MAX_BYTES, TARGET_EDGE = 512, 64 * 1024, 384
 SURFACE = {  # recommended_surface → backing colour (LDS foundation values, light theme, used in both themes)
     'light': '#FFFFFF',            # surface.raised@light
@@ -162,7 +165,7 @@ def main():
         problems.append(f'brands without a logo: {missing}')
     if problems:
         sys.exit('logo registry not built:\n  ' + '\n  '.join(problems))
-    records.sort(key=lambda r: r['brand'])
+    records = clean({'logos': sorted(records, key=lambda r: r['brand'])}, 'data/brand-logos.json')['logos']
     meta = {
         'asOf': man.get('checked_on', ''), 'count': len(records), 'brands': len(brands),
         'source': 'CityMETER Fitness Thailand — Research Master, tab 16_BRAND_LOGOS, and the research team\'s logo library (every file SHA-256 checked against the tab)',

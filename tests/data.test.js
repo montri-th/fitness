@@ -162,7 +162,9 @@ test('publication hygiene: no phone, address, map link, notes or README text; li
   for (const k of ['phone', 'address', 'map_url', 'notes', 'latitude', 'longitude']) assert.ok(!Object.keys(raw.cols).includes(k), k);
   assert.ok(!/(docs|drive)\.google\.com/.test(text), 'no Google document link');
   assert.ok(!/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(text), 'no map links');
-  assert.ok(raw.urls.every(u => /^https:\/\//.test(u)), 'source links are https');
+  // An entry is a link, or the site and the reason when the link's own text carries a contact detail.
+  assert.ok(raw.urls.every(u => typeof u === 'string' ? /^https:\/\//.test(u) : /^[a-z0-9.-]+$/.test(u.site) && ['telephone', 'email', 'line_id', 'account_handle'].includes(u.withheld)), 'source links are https');
+  assert.equal(raw.urls.filter(u => typeof u !== 'string').length, 7);
   assert.ok(!/\b0\d{1,2}[- ]?\d{3}[- ]?\d{4}\b/.test(text), 'no telephone-like numbers');
   assert.ok(!('readme' in raw.meta) && !text.includes('coverageNote') && !text.includes('sisters'), 'no researcher text');
   assert.ok(raw.brands.every(b => !('notes' in b)));
@@ -194,10 +196,13 @@ test('boundaries: 928 districts and 77 provinces from production; per-province f
   assert.equal(indexJSON.metadata.receipts, 78);
   for (const r of [...Object.values(receipts.base), ...Object.values(receipts.geometry)]) {
     assert.match(r.sha256, /^[a-f0-9]{64}$/);
-    assert.match(r.url, /^https:\/\/landometer\.com\/api\/v2\/citymeter-v3\/base\/info\//);
+    assert.equal(r.url, 'CityMETER production boundary record');
     assert.equal(r.status, 200);
   }
-  // Same recipe as scripts/build-receipts.py: sha256(json.dumps({file: receipt}, sort_keys=True)) with Python's default separators.
+  // A receipt is named by the official code of its area, never by an id or an address of the service (scripts/service_receipts.py).
+  assert.deepEqual(Object.keys(receipts.base).sort(), ['base-lv0', ...index.provinces.map(p => `base-${p.id}`)].sort());
+  assert.ok(Object.keys(receipts.geometry).every(k => /^SUBDISTRICT-\d{6}$/.test(k)) && Object.keys(receipts.geometry).length === 44);
+  // Same recipe as scripts/build-receipts.py: sha256(json.dumps({name: receipt}, sort_keys=True)) with Python's default separators.
   const py = v => (Array.isArray(v) ? `[${v.map(py).join(', ')}]` : v && typeof v === 'object'
     ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}: ${py(v[k])}`).join(', ')}}` : JSON.stringify(v));
   assert.equal(sha256(Buffer.from(py(receipts.base))), receipts.baseSha256);

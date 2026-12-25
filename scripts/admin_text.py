@@ -5,7 +5,7 @@ search key, not a location. The result is a district code of CityMETER productio
 nothing; every result carries the method and the address words it rests on, so it can be audited row by row.
 
 Gazetteer
-  district / subdistrict codes and Thai names: CityMETER production base info (/base/info/lv0, /lv1/{uuid})
+  district / subdistrict codes and Thai names: CityMETER production base info (the country list and one response per province)
   English district names: OpenGISData-Thailand districts.geojson (amp_en) joined by district code
   English subdistrict names: production nameEn, plus OpenGISData-Thailand subdistricts.geojson (tam_en) when the
   code AND the Thai name agree

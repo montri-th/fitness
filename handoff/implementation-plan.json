@@ -3,7 +3,7 @@
   "schemaVersion": "1.5.0",
   "documentType": "implementation-plan",
   "productId": "citymeter-fitness",
-  "productVersion": "0.7.8",
+  "productVersion": "0.7.9",
   "updatedOn": "2026-11-09",
   "brief": "product-brief.json",
   "statement": "product-statement.json",
@@ -466,7 +466,7 @@
     },
     {
       "id": "P21",
-      "title": "Venue links research-grade (owner 2026-10-29 “ผูกแล้วเขียนกลับเข้าชีตวิจัย”): match 02_STORES rows to registry venues on evidence, write ids, status and evidence back into the sheet, re-export, rebuild",
+      "title": "Venue links research-grade (at the owner's request of 2026-10-29): match 02_STORES rows to registry venues on evidence, write ids, status and evidence back into the sheet, re-export, rebuild",
       "dependsOn": [
         "P04"
       ],

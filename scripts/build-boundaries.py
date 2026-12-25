@@ -13,11 +13,15 @@ English district names (search and address reading only) come from OpenGISData-T
 
 Inputs:
   --pharmacy   a checkout of montri-th/pharmacy (data/frames/, data/area-index.json, data/provinces.geojson)
-  --api        production base info responses (base-lv0.json, base-{uuid}.json + .meta.json receipts)
+  --api        production base info responses (base-lv0.json, base-{province id}.json + .meta.json receipts)
   --ogd        OpenGISData-Thailand districts.geojson at commit fafcea1
 Outputs (under --out): data/area-index.json, data/frames/{CODE}.json, data/provinces.geojson
 """
-import argparse, hashlib, json, os, shutil, subprocess, sys
+import argparse, hashlib, json, os, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from publication_filter import clean  # noqa: E402  (contact data and service addresses never reach a published file)
+from service_receipts import RECORD, area_codes, digest, published  # noqa: E402
 
 OGD_COMMIT = 'fafcea179cda88b689f5697c3866a449e79cd298'
 
@@ -81,20 +85,20 @@ def main():
                  'areas': {'type': 'FeatureCollection', 'features': features}}
         path = os.path.join(a.out, f'data/frames/{code}.json')
         with open(path, 'w', encoding='utf-8') as fh:
-            json.dump(frame, fh, ensure_ascii=False, separators=(',', ':'))
+            json.dump(clean(frame, f'data/frames/{code}.json'), fh, ensure_ascii=False, separators=(',', ':'))
         frame_hashes[code] = sha256(path)
         pp = ph_prov.get(code, {})
-        provinces.append({'id': code, 'code': p['code'], 'uuid': p['id'], 'name': p['nameTh'], 'nameEn': p['nameEn'], 'areaSqm': p.get('areaSqm'),
+        provinces.append({'id': code, 'code': p['code'], 'name': p['nameTh'], 'nameEn': p['nameEn'], 'areaSqm': p.get('areaSqm'),
                           'districts': len(features), 'label': pp.get('label'), 'bbox': pp.get('bbox')})
     if problems:
         sys.exit('\n'.join(problems))
-    receipts = {f: json.load(open(os.path.join(a.api, f))) for f in sorted(os.listdir(a.api)) if f.endswith('.meta.json')}
+    receipts = published(a.api, area_codes(a.api))
     index = {
         'metadata': {
             'source': 'CityMETER production base info (public read-only API): codes, Thai names, areaSqm',
-            'attributeEndpoint': 'https://landometer.com/api/v2/citymeter-v3/base/info/lv1/{province uuid}',
+            'attributeEndpoint': RECORD,
             'retrievedOn': min(m['retrievedAt'][:10] for m in receipts.values()),
-            'receipts': len(receipts), 'receiptsSha256': hashlib.sha256(json.dumps(receipts, sort_keys=True).encode()).hexdigest(),
+            'receipts': len(receipts), 'receiptsSha256': digest(receipts),
             'outlines': f'montri-th/pharmacy@{commit} data/frames (production SUBDISTRICT geometry retrieved {ph_meta["retrievedOn"]}, '
                         f'receipts {ph_meta["receipts"]} · sha256 {ph_meta["receiptsSha256"]})',
             'englishNames': f'OpenGISData-Thailand districts.geojson @ {OGD_COMMIT[:7]} (CC BY 4.0, DOPA-credited) sha256 {sha256(ogd_path)}',
@@ -106,8 +110,10 @@ def main():
         'areas': areas,
     }
     with open(os.path.join(a.out, 'data/area-index.json'), 'w', encoding='utf-8') as fh:
-        json.dump(index, fh, ensure_ascii=False, separators=(',', ':'))
-    shutil.copyfile(os.path.join(a.pharmacy, 'data/provinces.geojson'), os.path.join(a.out, 'data/provinces.geojson'))
+        json.dump(clean(index, 'data/area-index.json'), fh, ensure_ascii=False, separators=(',', ':'))
+    outlines = json.load(open(os.path.join(a.pharmacy, 'data/provinces.geojson'), encoding='utf-8'))
+    with open(os.path.join(a.out, 'data/provinces.geojson'), 'w', encoding='utf-8') as fh:
+        json.dump(clean(outlines, 'data/provinces.geojson'), fh, ensure_ascii=False, separators=(',', ':'))
     print('provinces', len(provinces), 'districts', len(areas['id']), 'frames', len(frame_hashes))
 
 

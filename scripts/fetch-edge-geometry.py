@@ -4,17 +4,19 @@
 The district of a point is read on the display outlines (data/frames, simplified at 30 m). A point closer than
 EDGE_M to an edge of its district is confirmed on full-resolution production geometry: this script fetches the
 subdistricts whose display outline lies within RADIUS_M of such a point, with a receipt per response
-(url, status, bytes, sha256, retrievedAt) next to it.
+(url, status, bytes, sha256, retrievedAt) next to it. The address of the CityMETER service is not written here: give it in
+the environment (CITYMETER_SERVICE); the ids it knows a subdistrict by come from the saved base responses (--api).
 
-  python3 -I scripts/fetch-edge-geometry.py --export <research export> --pharmacy <montri-th/pharmacy checkout> \
-      --frames data/frames --index data/area-index.json --out <geom dir> [--registry <montri-th/shoppingcenter checkout>]
+  CITYMETER_SERVICE=… python3 -I scripts/fetch-edge-geometry.py --export <research export> --api <base responses> \
+      --pharmacy <montri-th/pharmacy checkout> --frames data/frames --index data/area-index.json --out <geom dir> [--registry <montri-th/shoppingcenter checkout>]
 
 With --registry, the reference points of the registry venues that rows link with an accepted status are checked too.
 """
 import argparse, datetime, hashlib, importlib.util, json, math, os, sys, time, urllib.request
 
 EDGE_M, RADIUS_M = 150, 400
-API = 'https://landometer.com/api/v2/citymeter-v3/base/info/geom/{uuid}/SUBDISTRICT'
+SERVICE = os.environ.get('CITYMETER_SERVICE', '').rstrip('/')
+API = SERVICE + '/base/info/geom/{uuid}/SUBDISTRICT'
 
 
 def load_build():
@@ -34,10 +36,10 @@ def fetch(url, path):
                 raw, status = r.read(), r.status
             break
         except Exception as e:  # noqa: BLE001
-            print('retry', url, e)
+            print('retry', url.replace(SERVICE, '…'), e)
             time.sleep(2)
     else:
-        sys.exit('failed ' + url)
+        sys.exit('failed ' + url.replace(SERVICE, '…'))
     open(path, 'wb').write(raw)
     json.dump({'url': url, 'status': status, 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(),
                'retrievedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}, open(path[:-5] + '.meta.json', 'w'))
@@ -45,11 +47,14 @@ def fetch(url, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for k in ('--export', '--pharmacy', '--frames', '--index', '--out'):
+    for k in ('--export', '--api', '--pharmacy', '--frames', '--index', '--out'):
         ap.add_argument(k, required=True)
     ap.add_argument('--registry', default='')
     a = ap.parse_args()
+    if not SERVICE.startswith('https://'):
+        sys.exit('set CITYMETER_SERVICE to the address of the CityMETER service (https://…), as the team keeps it')
     build = load_build()
+    ids = {code: area for area, code in build.area_codes(a.api).items()}
     tabs, _ = build.read_export(a.export)
     index = json.load(open(a.index, encoding='utf-8'))
     locator = build.DistrictLocator(a.frames, index)
@@ -84,7 +89,7 @@ def main():
             for lon, lat, code, edge in near:
                 dx = RADIUS_M / (111320 * math.cos(math.radians(lat))); dy = RADIUS_M / 110574
                 if w - dx <= lon <= e + dx and s - dy <= lat <= n + dy:
-                    wanted[f['properties']['uuid']] = str(f['id'])
+                    wanted[ids[str(f['id'])]] = str(f['id'])
     for uuid, code in sorted(wanted.items(), key=lambda x: x[1]):
         fetch(API.format(uuid=uuid), os.path.join(a.out, f'SUBDISTRICT-{uuid}.json'))
     print(f'points {len(points)} · near an edge {len(near)} · subdistrict geometries {len(wanted)}')

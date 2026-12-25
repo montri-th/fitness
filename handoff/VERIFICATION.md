@@ -1,3 +1,16 @@
+# Verification record — Fitness 0.7.9 (2026-12-25)
+
+Contact data, service addresses and area ids of CityMETER out of the published files, quotations out of the documents, and the panel's province list follows the filter. No branch, point, venue, logo or count changes.
+
+- `python3 -I scripts/publication_filter.py`: the evidence links of 8 branches, the pages of 7 brands, the evidence of 1 company, and the source links of 9 brand marks and 3 venue marks are LINE pages: they keep their place and name the site. A second run changes nothing (`--check`).
+- Receipts: 78 base and 44 geometry receipts are named by official codes; `baseSha256`, `geometrySha256` and the hashes of the 77 outline files in `data/area-index.json` are computed again with the same recipes (`tests/data.test.js`).
+- Province list: after a change from training studios to Pilates and barre the list reads Bangkok 20 at once (0.7.8 still showed the 26 of the filter before, until the next redraw). `tests/provinces.test.js` changes the filter and reads the list.
+- `npm test` — **194/194 passed** (Node 22). `tests/publication-contact.test.js` fails on the files of 0.7.8.
+- Family checker (hub `scripts/check-new-demo.mjs`): the same two checks as before this release stay open.
+- Browser (local, Chromium, pinned MapLibre 5.6.2, no basemap tiles in this environment): branch card with a withheld link at 1440 px and 393 px, brand card and province list at 1440 px, light and dark: no page error, no sideways scroll.
+- `scripts/build-receipts.py` ran on invented responses: no address and no id of the service reaches its output. The other builders need the research sheet or the address of the CityMETER service and were not run; they compile and write through the filter.
+- Not checked: the live page (this release is not published yet), Safari and Firefox, real map tiles.
+
 # Verification — CityMETER Fitness
 
 ผลตรวจแยกตามระดับ ผลในเครื่องไม่ใช่หลักฐานแทนเว็บจริง ส่วน “Live” บันทึกหลังเผยแพร่บน GitHub Pages เท่านั้น เวลาเป็นเวลาไทย (UTC+7)
@@ -12,7 +25,7 @@
 
 ## รุ่น 0.3.1 — ตำแหน่งที่เจ้าของยืนยัน · ลิงก์ข้ามทะเบียนศูนย์การค้า
 
-คำสั่งเจ้าของ 30 ต.ค. 2569 06:23: “map fitness กับ venue ตาม https://montri-th.github.io/shoppingcenter/ ใน registry” และ “Physique 57 Erawan อยู่ที่ <ลิงก์ Google Maps>”
+ตามคำขอของเจ้าของ 30 ต.ค. 2569
 
 ### 0.3.1 · ลิงก์ของเจ้าของ (Owner-stated + Observed fact)
 
@@ -41,7 +54,7 @@ Chrome ของเจ้าของ (tiles จริง ธีมมืดต�
 
 ## รุ่น 0.3.0 — แบรนด์มาก่อนสาขา · โลโก้ · แผงสั้น · ถามต่อใน Google · ผูกศูนย์การค้า
 
-คำสั่งเจ้าของ 29 ต.ค. 2569 23:32: “เอา logo + brand ขึ้นก่อน ชื่อสาขา ทั้ง map ป้าย และ side bar และที่อื่นๆ · ข้อความใน side bar ให้กระชับ เน้นภาพ logo icon charts symbol … เห็น Aha เร็ว · google search AI mode, streetview, search ด้วย context ที่ relevant กับเสียงในหัวของ user · ลอง filter ด้วย "jet" … Gaysorn village กลับไม่ขึ้น highlight” และคำตอบ “แนบ zip ในแชต” (โลโก้) · “ผูกแล้วเขียนกลับเข้าชีตวิจัย” (ศูนย์การค้า)
+ตามคำขอของเจ้าของ 29 ต.ค. 2569 · โลโก้จากไฟล์ zip ที่เจ้าของส่ง · ผูกศูนย์การค้าแล้วเขียนกลับเข้าชีตวิจัย
 
 สาเหตุของข้อ “jet”: แถวของ Jetts ที่ Gaysorn Village ไม่ได้ผูกกับศูนย์การค้าในชีต และแหล่งไม่เผยแพร่พิกัด จึงไม่มีจุดบนแผนที่ (รุ่น 0.2.1 มีจุดเพียง 36 แถว) — แก้ที่ข้อมูล ไม่เดาจากชื่อ
 
@@ -82,7 +95,7 @@ https://montri-th.github.io/fitness/ · 30 ต.ค. 2569 · Chrome 156 บน ma
 
 ## รุ่น 0.2.0 — มุมมองอาคาร · รายการเดียวต่ออาคาร · สี 41 ระดับ
 
-คำสั่งเจ้าของ 29 ต.ค. 2569 19:47: “เช็คอย่าให้ 3d building mass ตึกอื่นบังอาคารที่กำลังดูอยู่ … อาคารที่เลือก หรือ on focus ให้แสดงด้วยมุมมอง 2-point perspective เสมอ zoom to fit viewport เสมอด้วย · ร้านเครือ กับ ร้านในอาคาร (sheet 1+sheet2) ให้แสดงรวมกันไม่ต้องแยก” และกติกาประจำ “Color scale ขอให้ใช้ 41 scales ตาม LDS เสมอ”
+ตามคำขอของเจ้าของ 29 ต.ค. 2569 และกติกาประจำ: สเกลสีใช้ครบ 41 ค่าของ LDS
 
 การตีความข้อ 3: ชีต Fitness มีประชากรสาขาชุดเดียว (`02_STORES`; แท็บ 03/08/09 เป็นมุมมองของชุดเดียวกัน ห้ามบวก) จึงทำเป็น **รายการเดียวต่ออาคาร** = สาขาที่ชีตผูกกับศูนย์การค้าที่ตำแหน่งตกในอาคาร + สาขาที่จุดของตัวเองตกในอาคาร นับครั้งเดียว ไม่เปลี่ยนจำนวนของพื้นที่
 
@@ -241,7 +254,7 @@ https://montri-th.github.io/fitness/ · 29 ต.ค. 2569
 
 ## รุ่น 0.6.0 — โลโก้ศูนย์จากเดโมอื่นของ CityMETER (`20261124-r1`) — local
 
-- เจ้าของ 24 พ.ย. 2569 07:53 (VERBATIM): “ทำไมหลายร้านในศูนย์การค้าเราควรจะมี logo แล้ว แต่เวบเดโมไม่แสดงโลโก้ แก้ให้ครบทุก venue และตรวจใน dataset อื่นๆด้วยในเคสนี้หาวิธีแก้ที่แก้ได้ทุกที่เหมือนกัน” (ถามที่ CityMETER · Shopping Center) · อนุมัติให้ทำต่อในแชตวันเดียวกัน (“Merge, publish และทำต่อ (Recommended)”)
+- ตามคำขอของเจ้าของ 24 พ.ย. 2569 (ถามที่ CityMETER · Shopping Center) · เจ้าของอนุมัติให้ทำต่อในวันเดียวกัน
 - `python3 -I scripts/attach-family-venue-logos.py --family <checkouts> --checked-on 2026-11-24`: 128 ศูนย์ · มีโลโก้ของตัวเอง 57 · เติม 14 (Camera Shops) · ชนกัน 0 · บทบาทไม่ตรง 0 · ไม่มีในคลัง 57 · 8 ไฟล์ใน `assets/venue-logos-family/`
 - `npm test` 141 / 141 (ใหม่ `tests/venue-logo-links.test.js` 4 ข้อ)
 - Headless Chrome บนเซิร์ฟเวอร์ในเครื่อง (`?venue=SC-001360`): ซีคอนสแควร์ ศรีนครินทร์ แสดงโลโก้ `assets/venue-logos-family/5e4716d582687257c83f.svg` หน้าชื่อทั้ง 1,440 px ธีมมืด และ 390 px ธีมสว่าง · บล็อก `data/venue-logo-links.json`: ประกาศ “โลโก้ศูนย์จากชุดข้อมูลอื่น — ศูนย์ที่โลโก้มาจากชุดข้อมูลอื่นแสดงชื่ออย่างเดียว” และแสดงชื่ออย่างเดียว

@@ -3,8 +3,7 @@
 
   python3 -I scripts/attach-family-venue-logos.py --family <dir holding the demo checkouts> --checked-on YYYY-MM-DD
 
-Owner 2026-11-24 07:53, VERBATIM: “ทำไมหลายร้านในศูนย์การค้าเราควรจะมี logo แล้ว แต่เวบเดโมไม่แสดงโลโก้ แก้ให้ครบทุก venue
-และตรวจใน dataset อื่นๆด้วยในเคสนี้หาวิธีแก้ที่แก้ได้ทุกที่เหมือนกัน”. The check of that day found 14 venues of this demo
+At the owner's request of 2026-11-24. The check of that day found 14 venues of this demo
 without a logo while CityMETER · Camera Shops shipped one under the same venue id (Seacon Square, Future Park & Zpell, Central
 Si Racha, Robinson Lifestyle branches …). The shared kit (scripts/logo-kit/citymeter_logos.py, VenuePool, citymeter-logos
 1.1.0 — D65 of CityMETER · Shopping Center) links a venue logo by the venue id only (a venue's scId here): one artwork with one
@@ -25,6 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts' / 'logo-kit'))
 import citymeter_logos as kit  # noqa: E402
+sys.path.insert(0, str(ROOT / 'scripts'))
+from publication_filter import clean  # noqa: E402  (contact data and service addresses never reach a published file)
 
 EXT = {'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'}
 FOLDER = 'assets/venue-logos-family'
@@ -92,7 +93,7 @@ def main():
         'logos': sorted(logos.values(), key=lambda x: x['key']),
         'venues': dict(sorted(links.items())),
     }
-    (ROOT / 'data' / 'venue-logo-links.json').write_text(json.dumps(body, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    (ROOT / 'data' / 'venue-logo-links.json').write_text(json.dumps(clean(body, 'data/venue-logo-links.json'), ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(json.dumps(body['meta']['counts'], ensure_ascii=False), f'files {len(logos)}')
 
 

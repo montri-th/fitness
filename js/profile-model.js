@@ -132,8 +132,7 @@ export function buildBrandProfile(brandId, {allRows, scopeRows, index, data}) {
 
 /** A CityMETER venue (Shopping Center registry) and the rows the sheet links to it by venue id. */
 /**
- * A CityMETER venue (shopping center) and its branches as ONE list (owner 2026-10-29: “ร้านเครือ กับ ร้านในอาคาร
- * ให้แสดงรวมกันไม่ต้องแยก”): the rows the sheet links to the venue by venue id, and `inside` — the rows of the OSM
+ * A CityMETER venue (shopping center) and its branches as ONE list (at the owner's request of 2026-10-29): the rows the sheet links to the venue by venue id, and `inside` — the rows of the OSM
  * building its registry point falls in (js/app.js#buildingRows, display-time join). Each row appears once;
  * `linked` counts the venue-id rows, `inBuilding` the others. `building`: {key, height} of that building, or null.
  */
