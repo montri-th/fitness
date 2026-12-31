@@ -289,7 +289,7 @@ function outsideLine(insight, home, unit, province) {
  * focusMode: 'auto' (default top districts) · 'explicit' (user-chosen) · 'none' (every district).
  * personality: show the studio-share comparison (off when a format filter makes it meaningless).
  */
-export function renderOverview({insight, summary, overview, focusMode = 'auto', classOf = () => 'var(--scale-count-3)', provinces = [], unknownProvince = 0,
+export function renderOverview({stands = '', insight, summary, overview, focusMode = 'auto', classOf = () => 'var(--scale-count-3)', provinces = [], unknownProvince = 0,
   province = '', statusCounts = null, brandCard = '', personality = true, ctx = {}}) {
   const unit = ctx.unit;
   const count = insight.areas.length;
@@ -334,6 +334,7 @@ export function renderOverview({insight, summary, overview, focusMode = 'auto', 
       <p class="aha-copy">${names}<br>${nw(`<strong class="data-number">${num(insight.count)}</strong> จาก ${num(insight.homePlaced)} ${esc(unit.one)}`)}${insight.homeUnplaced ? ` · อีก ${nw(`${num(insight.homeUnplaced)} ${esc(unit.one)}`)}ใน${esc(home)}ระบุได้แค่จังหวัด` : ''}</p>
       ${studio}${outside}${rule}<div class="aha-actions">${toggle}<button type="button" data-action="open-charts" class="btn quiet">เปรียบเทียบพื้นที่</button></div></section>`;
   }
+  if (stands) aha = stands;      // one brand or one company: where its places are (js/shell/subject.js)
   const narrowed = focusMode !== 'none' && count > 0 && summary.count !== overview.count;
   const metrics = `<section class="metrics" aria-label="${narrowed ? 'ตัวเลขของพื้นที่ที่โฟกัส' : 'ตัวเลขรวมของข้อมูลที่เลือก'}">
     ${metricTile(summary.count, `${unit.one}${narrowed ? ' ในโฟกัส' : ''}`, 'store')}

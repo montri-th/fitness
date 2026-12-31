@@ -1,5 +1,7 @@
 # Verification record — Fitness 0.7.9 (2026-12-25)
 
+**Release 0.7.17 (2026-12-31, cache tag `20261231-r1`):** citymeter-shell 0.11.0: a name typed opens what it means, every view has a short link to send, a view about one brand or one company shows all of its places, a place can be kept and set beside another, and the market section says its findings as cards with the people who live round a point and shows the neighbourhoods where this kind of business gathers. No data file changes. This demo's own tests pass.
+
 Contact data, service addresses and area ids of CityMETER out of the published files, quotations out of the documents, and the panel's province list follows the filter. No branch, point, venue, logo or count changes.
 
 - `python3 -I scripts/publication_filter.py`: the evidence links of 8 branches, the pages of 7 brands, the evidence of 1 company, and the source links of 9 brand marks and 3 venue marks are LINE pages: they keep their place and name the site. A second run changes nothing (`--check`).
