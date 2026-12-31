@@ -73,6 +73,11 @@ import {LANG} from './shell/i18n.js';
 import {contextDoc as workingAgeDoc, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
 import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
+import {installFinder} from './shell/finder.js';
+import {standsIn, standsHTML, standsCard} from './shell/subject.js';
+import {zoneOpen, watchZone} from './shell/zones.js';
+import {installLitPlaces} from './shell/lit-places.js';
+import * as FIND from './find.js';
 import {createMarket} from './shell/market.js';
 import {pageFreshness} from './shell/fresh-line.js';
 import {LOOK} from './look.js';
@@ -84,6 +89,8 @@ const freshness = pageFreshness();        // which source waits for its next rou
 
 const $ = id => document.getElementById(id);
 const FIELDS = ['search', 'status', 'group', 'province', 'brand'];
+/** The brand whose filter is on, as its option names it; '' when none is. */
+const brandOn = () => ($('brand').value ? $('brand').selectedOptions[0].textContent.replace(/ \([\d,]+\)$/, '').trim() : '');
 /** Filters that remove rows from a district (the status changes the unit; the province does not narrow its own districts). */
 const NARROWING = ['search', 'group', 'brand'];
 const BANGKOK = {center: [100.56, 13.735], zoom: 11.5};
@@ -199,6 +206,19 @@ function disposeSpatial() {
   state.areaLayers = null; state.provinceLayers = null; state.join = null; refreshJoin.key = ''; syncFocusBuilding.key = '';
 }
 
+/* ---------- a view about one brand or one company (js/shell/subject.js) ---------- */
+const STANDS_UNIT = ['สาขา', 'clubs', 'club'];
+/** Is the view about one brand or one company? All of its places are on the map then: nothing is in focus by itself. */
+const subjectOn = () => Boolean($('brand').value);
+const subjectName = () => brandOn();
+/** Where its places are, for the whole country; null when the view is about something else or about one province. */
+function readStands() {
+  const rows = state.scopeRows;
+  state.stands = subjectOn() && !$('province').value && focusMode() !== 'explicit' ? standsIn(rows, {provinceOf: r => r.province, nameOf: code => (LANG === 'en' && provinceByCode(code)?.en) || provinceByCode(code)?.th || code}) : null;
+  const list = `<button type="button" class="btn" data-action="open-table">${LANG === 'en' ? 'See the list' : 'ดูรายชื่อ'}</button>`;
+  return state.stands ? standsHTML(state.stands, {unit: STANDS_UNIT, actions: list}) : '';
+}
+
 /* ---------- selection ---------- */
 function update({fit = false} = {}) {
   const f = values();
@@ -210,7 +230,7 @@ function update({fit = false} = {}) {
   if (!venue) state.selectedVenue = '';
   state.baseRows = area ? state.scopeRows.filter(r => r.area === area.id) : venue ? state.scopeRows.filter(r => r.venue?.id === venue.id) : state.scopeRows;
   state.insight = summarizeAreaInsight(state.scopeRows, state.index);
-  state.focusIds = state.focusAreaIds.length ? state.focusAreaIds : (state.autoFocus && !area && !venue ? state.insight.areaIds : []);
+  state.focusIds = state.focusAreaIds.length ? state.focusAreaIds : (state.autoFocus && !zoneOpen() && !subjectOn() && !area && !venue ? state.insight.areaIds : []);
   state.rows = state.focusIds.length ? filterAreaRows(state.baseRows, new Set(state.focusIds)) : state.baseRows;
   state.page = 0;
   if (update.modelScope !== state.scopeRows || update.modelProvince !== f.province) {
@@ -352,7 +372,7 @@ function renderCrumbs() {
   // Tab title: what the view shows, then the product, ≤ 60 characters (LDS FAVICON-01, js/shell/title.js).
   const place = crumbs[crumbs.length - 1].label;
   document.title = pageTitle(mode === 'store' ? [rowById(id)?.brand?.name, branchLabel(rowById(id) || {})].filter(Boolean).join(' ') || rowById(id)?.name || place
-    : mode === 'building' ? `อาคาร ${place}` : mode === 'venue' ? place : `${unit().subject} ${place}`);
+    : mode === 'building' ? `อาคาร ${place}` : mode === 'venue' ? place : `${brandOn() || unit().subject} ${place}`);
   return crumbs;
 }
 
@@ -493,7 +513,7 @@ function renderPanel(summary = summarize(state.rows)) {
     const overview = buildOverview(state.scopeRows, state.index, {province: f.province, groups});
     const insight = focusMode() === 'explicit' ? explicitInsight() : state.insight;
     const brandCard = f.brand ? renderBrandCard(buildBrandProfile(f.brand, common), ctx) : '';
-    html = renderOverview({insight, summary, overview, focusMode: focusMode(), classOf: countClassOf, provinces: f.province ? [] : provinceSummaries(),
+    html = renderOverview({stands: readStands(), insight, summary, overview, focusMode: focusMode(), classOf: countClassOf, provinces: f.province ? [] : provinceSummaries(),
       unknownProvince: f.province ? 0 : state.scopeRows.filter(r => !r.province).length, province: f.province, statusCounts: statusCounts(), brandCard, personality: !f.group, ctx});
     renderMapAha(insight);
   } else {
@@ -521,6 +541,12 @@ function renderPanel(summary = summarize(state.rows)) {
 
 function renderMapAha(insight) {
   const el = $('map-aha'), u = unit();
+  // One brand or one company: the card says where its places are.
+  if (state.stands) {
+    el.hidden = $('panel').classList.contains('is-open');
+    el.innerHTML = standsCard(state.stands, {unit: STANDS_UNIT, crumb: subjectName(), action: `<button type="button" class="btn" data-action="open-table">${LANG === 'en' ? 'See the list' : 'ดูรายชื่อ'}</button>`});
+    return;
+  }
   if (!insight.areas.length) { el.hidden = true; return; }
   const mode = focusMode();
   el.hidden = $('panel').classList.contains('is-open');
@@ -908,7 +934,7 @@ function applyJoin() {
   refreshJoin();
   lone.sign(loneState());
   const n = state.massing?.setHighlight(highlightIds()) || 0, site = (state.campus?.features() || []).length > 0;
-  state.blueBuildings = n > 0 || site;
+  state.blueBuildings = (state.lit?.features() || []).length > 0 || n > 0 || site;
   document.querySelector('.map-panel')?.classList.toggle('has-open-building', state.blueBuildings);
   const label = $('legend-building-label');
   if (label) label.textContent = site ? 'อาคารของศูนย์ทั้งไซต์' : currentBuilding() ? 'อาคารที่เปิดอยู่' : state.panel.mode === 'venue' ? 'อาคารที่จุดของศูนย์การค้าตก' : loneState()?.how === 'nearest' ? (LANG === 'en' ? 'Building nearest to the pin' : 'อาคารที่ใกล้หมุดที่สุด') : 'อาคารที่จุดของสาขาตก';
@@ -1170,7 +1196,7 @@ function fitMap({instant = false} = {}) {
   if (area) { fitRecord(area, {instant}); return; }
   if (home?.province) { fitRecord(provinceRecord(home.province), {instant}); return; }
   // A spread Aha (no district stands out) frames the leading province's districts that hold rows.
-  const spread = !state.focusIds.length && state.autoFocus && state.insight?.spread ? state.insight.homeAreaIds : [];
+  const spread = !state.focusIds.length && state.autoFocus && !subjectOn() && state.insight?.spread ? state.insight.homeAreaIds : [];
   const focus = (state.focusIds.length ? state.focusIds : spread).map(areaById).filter(Boolean);
   const province = $('province').value ? provinceRecord($('province').value) : null;
   if (!focus.length && !province) { fitCountry({instant}); return; }
@@ -1313,6 +1339,7 @@ function massingRegions() {
 
 function updateSpatialLayers() {
   if (!state.loaded) return;
+  state.lit?.update();
   const code = $('province').value, u = unit();
   const pm = state.provinceLayers?.update({rows: provinceScopeRows(), selectedCode: code, visible: true, unit: u.one}) || null;
   state.provinceModel = pm;
@@ -1330,7 +1357,7 @@ function updateSpatialLayers() {
     : (state.selectedArea ? [areaById(state.selectedArea)] : state.focusIds.map(areaById)).filter(Boolean).map(r => r.label).filter(Array.isArray);
   const anchors = anchorPoints.length ? anchorPoints : [state.map.getCenter().toArray()];
   state.campus?.update({places: campusPlaces()});
-  state.massing?.update({regions: massingRegions(), hosts: (state.campus?.rings() || []).map(ring => ({ring, joined: true})), anchors, enabled: true, city: state.view3d, zoom: state.map.getZoom(), latitude: state.map.getCenter().lat})?.catch(e => console.warn('Massing', e));
+  state.massing?.update({regions: massingRegions(), hosts: [...(state.campus?.rings() || []), ...litRings()].map(ring => ({ring, joined: true})), anchors, enabled: true, city: state.view3d, zoom: state.map.getZoom(), latitude: state.map.getCenter().lat})?.catch(e => console.warn('Massing', e));
   applyJoin();
   state.pins?.layout();
 }
@@ -1371,12 +1398,16 @@ function buildingTarget(point) {
  * zoom) → district. A click on another เขต/อำเภอ moves there at any zoom from AREA_MIN_ZOOM; a click inside the
  * selected one changes nothing (pan and tilt freely).
  */
+/** The places whose buildings are coloured: those that pass the filters, while none is open. The grey buildings leave them out. */
+const litPlaces = v => (focusTarget() ? [] : (state.selectedArea ? state.rows : state.scopeRows).filter(r => r.longitude >= v.west && r.longitude <= v.east && r.latitude >= v.south && r.latitude <= v.north && hasPoint(r)).map(r => ({id: r.id, lon: r.longitude, lat: r.latitude, province: r.province, points: r.site?.points})));
+const litRings = () => state.lit?.rings() || [];
 function onMapClick(e) {
   const point = e.point;
   const r = state.pins?.hitTest(point);
   if (r) { selectStore(r.id, {fly: false, showPopup: true, fromPin: true}); return; }
   // The building being looked at is drawn over every other building (x-ray): a tap on it frames it again.
   if (state.xray?.hitTest([point.x, point.y]) && frameFocus()) return;
+  if (state.lit?.at(point)) return;                       // a coloured building opens its own place
   const hit = buildingTarget(point);
   if (hit?.kind === 'venue') { selectVenue(hit.id); return; }
   if (hit?.kind === 'store') { selectStore(hit.id, {fly: false, showPopup: true, fromPin: true}); return; }
@@ -1428,6 +1459,9 @@ function installSpatialLayers() {
   state.provinceLayers = state.provincesGeo?.features?.length ? installProvinceLayers(map, state.provincesGeo) : null;
   state.areaLayers = installAreaLayers(map, {areas: state.frames.areas()});
   // The dashes on the ground round a building that is only the nearest one, under every building (js/lone-building.js).
+  // While nothing is open, the places of a close view stand in their buildings (js/shell/lit-places.js); the grey ones leave them out.
+  try { state.lit = installLitPlaces(map, {places: litPlaces, fetchJSON, scene: LOOK, beforeId: MASSING_BEFORE, onChange: () => updateSpatialLayers(), onSelect: ({id}) => selectStore(id, {fly: false, showPopup: true, fromPin: true})}); }
+  catch (e) { state.lit = null; console.warn('Place buildings unavailable', e); }
   lone.install(map, {beforeId: MASSING_BEFORE});
   state.massing = installMassing(map, {
     beforeId: MASSING_BEFORE,
@@ -1789,6 +1823,10 @@ async function init() {
     try { $('theme').value = localStorage.getItem(THEME_KEY) || 'auto'; } catch {}
     applyTheme();
     wireEvents();
+    // A name typed opens what it names (js/shell/finder.js; the names of this page: js/find.js).
+    state.finder = installFinder({register: FIND, context: () => ({data: state.data, index: state.index}), rows: text => filterRows(state.data.rows, {...values(), search: text}).length, unit: 'แห่ง'});
+    // A neighbourhood of this kind lies over the view: every shop it counts is on the map, whatever the page put in focus by itself.
+    watchZone(() => { update(); });
     update();
     if (state.panel.mode !== 'overview') openMobilePanel();
     window.dispatchEvent(new CustomEvent('citymeter:ready'));
