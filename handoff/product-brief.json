@@ -3,7 +3,7 @@
   "schemaVersion": "1.5.0",
   "documentType": "product-brief",
   "productId": "citymeter-fitness",
-  "productVersion": "0.7.20",
+  "productVersion": "0.7.21",
   "updatedOn": "2027-01-01",
   "datasetCheckedOn": "2026-10-26",
   "language": "th (UI) · en (contracts)",
@@ -47,7 +47,7 @@
     "model": "js/area-insight.js#summarizeAreaInsight",
     "filter": "js/area-insight.js#filterAreaRows",
     "defaultSnapshot": {
-      "asOf": "2026-10-26",
+      "asOf": "2026-12-31",
       "unit": "listed",
       "home": "BKK",
       "areaIds": [
@@ -61,26 +61,26 @@
         "คลองเตย"
       ],
       "rows": [
+        32,
         26,
-        20,
-        17
+        23
       ],
-      "count": 63,
-      "homePlaced": 173,
-      "homeRows": 206,
-      "homeUnplaced": 33,
-      "sharePercent": 36,
+      "count": 81,
+      "homePlaced": 269,
+      "homeRows": 301,
+      "homeUnplaced": 32,
+      "sharePercent": 30,
       "studio": {
-        "focus": 36,
-        "focusTotal": 63,
-        "rest": 32,
-        "restTotal": 110
+        "focus": 48,
+        "focusTotal": 81,
+        "rest": 73,
+        "restTotal": 188
       },
       "outside": {
         "id": "8301",
         "name": "เมืองภูเก็ต",
         "province": "PKT",
-        "count": 17
+        "count": 43
       },
       "note": "regression fixture (tests/insight.test.js), never a UI constant"
     },
@@ -447,13 +447,14 @@
     "provinces": "data/provinces.geojson",
     "receipts": "data/boundary-receipts.json",
     "counts": {
-      "rows": 384,
-      "listed": 358,
-      "placedListed": 288,
-      "brands": 126,
+      "rows": 800,
+      "listed": 627,
+      "placedListed": 551,
+      "brands": 138,
+      "independents": 314,
       "companies": 44,
       "relationships": 48,
-      "venues": 128
+      "venues": 145
     }
   },
   "visualSystem": {
@@ -623,6 +624,6 @@
     "site": "GitHub Pages from main /root",
     "handoff": "dist/CityMETER-Fitness-Developer-Handoff.zip (START_HERE.md, RELEASE_RECEIPT.json, evidence/, source/)",
     "liveCheck": "npm run verify:live",
-    "cacheTag": "?v=20270101-r1 on every entry file and, through the import map in index.html, on every ES module; the frame files take the same tag from import.meta.url; bump it with package.json version (tests/release.test.js); icon fonts inside the stylesheets carry ?v=<first 8 hex of their SHA-256> (tests/icons.test.js)"
+    "cacheTag": "?v=20270101-r4 on every entry file and, through the import map in index.html, on every ES module; the frame files take the same tag from import.meta.url; bump it with package.json version (tests/release.test.js); icon fonts inside the stylesheets carry ?v=<first 8 hex of their SHA-256> (tests/icons.test.js)"
   }
 }

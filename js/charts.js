@@ -11,7 +11,7 @@
 import {buildChartModel, areaMatrix, brandRanking} from './chart-model.js';
 import {buildCountRamp, classify, rampLegendHTML} from './scales.js';
 import {cueMarkup, seriesOf} from './cues.js';
-import {areaWord} from './areas.js';
+import {areaWord, namesOf} from './areas.js';
 import {provinceByCode} from './model.js';
 import {brandLogoMarkup} from './logos.js';
 
@@ -33,9 +33,9 @@ function counts(element, model, select, selectedId, unit, national) {
     const cls = classify(a.count, ramp);
     const pressed = a.id === selectedId;
     return `<li><button type="button" class="bar-row${pressed ? ' is-selected' : ''}" data-area="${esc(a.id)}" aria-pressed="${pressed}"
-      aria-label="อันดับ ${i + 1} ${esc(place(a))} ${esc(where(a, national))}: ${num(a.count)} ${esc(unit.one)} ${num(a.brands)} แบรนด์ กดเพื่อดูพื้นที่นี้">
+      aria-label="อันดับ ${i + 1} ${esc(place(a))} ${esc(where(a, national))}: ${num(a.count)} ${esc(unit.one)} ${esc(namesOf(a, num))} กดเพื่อดูพื้นที่นี้">
       <span class="bar-rank data-number" aria-hidden="true">${i + 1}</span>
-      <span class="bar-label">${esc(place(a))}<small>${esc([where(a, national), `${num(a.brands)} แบรนด์`].filter(Boolean).join(' · '))}</small></span>
+      <span class="bar-label">${esc(place(a))}<small>${esc([where(a, national), namesOf(a, num)].filter(Boolean).join(' · '))}</small></span>
       <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:${Math.max(2, Math.round((a.count / max) * 100))}%;background:${cls.fill}"></span></span>
       <span class="bar-value" aria-hidden="true"><b class="data-number">${num(a.count)}</b><small>${esc(unit.one)}</small></span>
     </button></li>`;

@@ -55,10 +55,10 @@ export function groupBy(rows, key) {
 }
 
 function stats(rows) {
-  let points = 0;
+  let points = 0, independents = 0;
   const brands = new Set();
-  for (const r of rows) { if (Number.isFinite(r.latitude)) points++; if (r.brand) brands.add(r.brand.id); }
-  return {points, brands: brands.size};
+  for (const r of rows) { if (Number.isFinite(r.latitude)) points++; if (r.brand) brands.add(r.brand.id); else independents++; }
+  return {points, brands: brands.size, independents};
 }
 
 /**
@@ -78,6 +78,9 @@ export function summarizeAreas(rows, index, {includeEmpty = false, province = ''
 }
 
 const COLLATOR = new Intl.Collator('th');
+/** "30 แบรนด์ · อิสระ 6 แห่ง": the names behind a count, brands and gyms of no brand apart. */
+export const namesOf = ({brands = 0, independents = 0}, n = String) => [brands || !independents ? `${n(brands)} แบรนด์` : '', independents ? `อิสระ ${n(independents)} แห่ง` : ''].filter(Boolean).join(' · ');
+
 /** Stable ordering by count (desc), then distinct brands, then name. */
 export const byCount = (a, b) => b.count - a.count || (b.brands ?? 0) - (a.brands ?? 0) || COLLATOR.compare(a.name, b.name) || String(a.id).localeCompare(String(b.id));
 

@@ -6,7 +6,7 @@
   "rule": "A venue the registry (data/venue-logos.json) leaves without a logo takes the logo another CityMETER demo links to the same venue id (scId): one artwork with one role, else none; never by name or distance",
   "rights": "โลโก้ใช้ระบุชื่อสถานที่บนจอ ไม่เปลี่ยนการนับ การรวบรวมไฟล์ไม่ใช่ใบอนุญาตเครื่องหมายการค้า สิทธิ์ยังเป็นของเจ้าของ",
   "inputs": {
-   "fitnessSha256": "0702c747016cc95a9de9ecfeb17f0c4efecaac7d2bf378faad04d6c5407bf15d",
+   "fitnessSha256": "483c75689196c4c3e778ccf32b2e38d6bb8f484fa8c203c47ce873a01481253d",
    "registrySha256": "76004de92c029df5e3ad3ef6fadd9ca59ae7caab2c625a5b208de399a7e9c1b6",
    "builtFrom": {
     "fitnessSha256": "c72bcc31aa8a88155b1cecbfe881aae643094bbbb7af8d95841447557e1155e6",

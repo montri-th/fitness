@@ -11,9 +11,11 @@ const EXT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'ima
 
 test('brand logos: one checked file per brand, bytes as recorded, public links only, backing from the allowed set', () => {
   const reg = json('data/brand-logos.json'), data = json('data/fitness.json');
-  const ids = new Set(data.brands.map(b => b.id));
+  // The twelve brands the January round added have no checked mark yet: their names are shown instead.
+  const ids = new Set(data.brands.filter(b => b.logo === 'collected').map(b => b.id));
+  assert.deepEqual([ids.size, data.brands.length], [126, 138]);
   assert.equal(reg.logos.length, ids.size);
-  assert.deepEqual(new Set(reg.logos.map(r => r.brand)), ids, 'every brand of the dataset, no other');
+  assert.deepEqual(new Set(reg.logos.map(r => r.brand)), ids, 'every brand the sheet holds a mark of, no other');
   for (const r of reg.logos) {
     assert.ok(existsSync(new URL(`../${r.file}`, import.meta.url)), r.file);
     assert.equal(sha(r.file), r.sha256, `${r.name}: file bytes`);
@@ -66,7 +68,7 @@ test('logo chips: the name stays next to the logo; invalid records are dropped, 
   assert.equal(venueLogoMarkup({logo: 'bad', name: 'x'}), '');
   assert.equal(logoCoverage(json('data/fitness.json').brands).complete, false, 'an invalid record is reported');
   configureLogos({brandLogos: reg, venueLogos: json('data/venue-logos.json')});
-  assert.equal(logoCoverage(json('data/fitness.json').brands).complete, true);
+  assert.equal(logoCoverage(json('data/fitness.json').brands).complete, false);
   assert.equal(brandLogo(b.brand).ratio, b.width / b.height);
 });
 

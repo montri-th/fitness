@@ -47,7 +47,7 @@
  * back button goes up a level).
  */
 import {provinces as provinceList, provinceByCode, provinceCodeFrom, setProvinces, decodeDataset, filterRows, summarize, hasPoint, unitWords, STATUS_TH} from './model.js';
-import {buildAreaIndex, areaWord, areaLocator, recordBounds} from './areas.js';
+import {buildAreaIndex, areaWord, areaLocator, recordBounds, namesOf} from './areas.js';
 import {summarizeAreaInsight, filterAreaRows} from './area-insight.js';
 import {renderInsightChart} from './charts.js';
 import {loadMapLibrary} from './vendors.js';
@@ -71,7 +71,7 @@ import {buildBreadcrumb, renderBreadcrumb, breadcrumbText} from './breadcrumb.js
 import {createCodec, createNavigator, parseTime} from './shell/url.js';
 import {LANG} from './shell/i18n.js';
 import {contextDoc as workingAgeDoc, trendAt, trendBlocks, trendSource, validTrend} from './trend-view.js';
-import {mapBudget, budgetPixelRatio, reloadOnContextLoss} from './shell/maplibre-guard.js';
+import {mapBudget, budgetPixelRatio, reloadOnContextLoss, mapTrouble} from './shell/maplibre-guard.js';
 import {pageTitle} from './shell/title.js';
 import {installFinder} from './shell/finder.js';
 import {standsIn, standsHTML, standsCard} from './shell/subject.js';
@@ -1098,7 +1098,7 @@ function renderLegend() {
   $('legend-title').textContent = atProvince ? `จังหวัด · ${u.one}` : `เขต/อำเภอ · ${u.one}`;
   // All 41 LDS samples with value ticks (owner standing rule), plus the measured-zero swatch when zero occurs.
   steps.innerHTML = m?.ramp?.levels.length
-    ? rampLegendHTML(m.ramp, {zero: m.zeroCount > 0, zeroTitle: `ไม่พบ${u.one}ของแบรนด์ในชุดข้อมูลตามตัวกรองนี้ — 0 ของชุดข้อมูลนี้ ไม่ใช่การสำรวจทุกฟิตเนส`})
+    ? rampLegendHTML(m.ramp, {zero: m.zeroCount > 0, zeroTitle: `ไม่พบ${u.one}ในชุดข้อมูลตามตัวกรองนี้ — 0 ของชุดข้อมูลนี้ ไม่ใช่การสำรวจทุกฟิตเนส`})
     : `<span class="hint">ไม่มี${esc(u.one)}ในตัวกรองนี้</span>`;
   $('legend-areas').title = atProvince
     ? `${u.one}ต่อจังหวัด (ผลรวม) · 41 ระดับสีตามลำดับค่า · สีเดียวกันทั้งสองธีม · ซูมเข้าเพื่อดูรายเขต/อำเภอ`
@@ -1279,7 +1279,7 @@ function areaLabelItems() {
   const ordered = [...pool.filter(a => focus.has(a.id)), ...near, ...others];
   return ordered.map(a => ({id: a.id, name: a.name, value: num(a.count), state: a.state, quiet: focus.size > 0 && !focus.has(a.id),
     selected: a.id === state.selectedArea, center: navigating && state.labelView.has(a.id) ? state.labelView.get(a.id) : a.label, swatch: a.fill || '',
-    title: `${areaWord(a.province)}${a.name} · ${num(a.count)} ${u.one} · ${num(a.brands)} แบรนด์`}));
+    title: `${areaWord(a.province)}${a.name} · ${num(a.count)} ${u.one} · ${namesOf(a, num)}`}));
 }
 
 /**
@@ -1597,7 +1597,7 @@ async function startMap() {
   try { await loadMapLibrary(); await forParts(near); el.hidden = true; initMap(); }
   catch (e) {
     el.hidden = false;
-    el.innerHTML = `<p>โหลดแผนที่ไม่สำเร็จ ข้อมูล ตาราง และกราฟยังใช้งานได้</p><p class="hint">${esc(e.message || '')}</p><button type="button" class="btn">ลองโหลดแผนที่ใหม่</button>`;
+    el.innerHTML = `<p>โหลดแผนที่ไม่สำเร็จ ข้อมูล ตาราง และกราฟยังใช้งานได้</p><p class="hint">${esc(mapTrouble(e))}</p><button type="button" class="btn">ลองโหลดแผนที่ใหม่</button>`;
     el.querySelector('button').onclick = event => { event.target.disabled = true; startMap(); };
     console.warn(e);
   }
