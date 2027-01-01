@@ -18,7 +18,7 @@
  * text used to; the evidence details sit in one closed <details> block.
  */
 import {productionLink, provinceByCode, hasPoint, STATUS_TH, STATUS_RAW_TH} from './model.js';
-import {areaWord} from './areas.js';
+import {areaWord, namesOf} from './areas.js';
 import {cueMarkup, seriesOf} from './cues.js';
 import {ROLE_TH} from './profile-model.js';
 import {brandLogoMarkup, venueLogoMarkup} from './logos.js';
@@ -64,6 +64,10 @@ export function metricTile(value, label, kind = '') {
   const shown = typeof value === 'string' ? value : num(value);
   return `<div class="metric${kind ? ` metric-${kind}` : ''}"><i class="metric-symbol pictogram pic-${esc(kind || 'plain')}" aria-hidden="true"></i><strong class="data-number">${esc(shown)}</strong><span>${esc(label)}</span></div>`;
 }
+/** Brands of a selection; the gyms of no brand stand beside them in the same tile, never inside the number. */
+const brandTile = (brands, independents = 0, where = '') => (brands || !independents
+  ? metricTile(brands, `แบรนด์${where}${independents ? ` · อิสระอีก ${num(independents)} แห่ง` : ''}`, 'brand')
+  : metricTile(independents, `ยิมหรือสตูดิโออิสระ${where}`, 'brand'));
 export const heading = (kind, text, id = '') => `<h3${id ? ` id="${esc(id)}"` : ''}><i class="pictogram pic-${esc(kind)}" aria-hidden="true"></i>${esc(text)}</h3>`;
 
 const provinceName = code => provinceByCode(code)?.th || code || '';
@@ -93,7 +97,13 @@ export const SOURCE_TYPE_TH = Object.freeze({
   official_operator_facebook_closure_notice: 'ประกาศบน Facebook ทางการ', official_line_oa: 'LINE ทางการ', official_linktree: 'Linktree ทางการ',
   official_company_profile_index: 'หน้าบริษัททางการ', official_host_directory: 'รายชื่อร้านของศูนย์การค้า',
   leasing_agent_statement: 'ข้อมูลจากตัวแทนให้เช่าพื้นที่', published_branch_launch: 'ข่าวเปิดสาขา',
-  business_map_listing: 'รายการสถานที่บนแผนที่',
+  business_map_listing: 'รายการสถานที่บนแผนที่', openstreetmap: 'แผนที่เปิด OpenStreetMap',
+  secondary_page_naming_the_branch: 'เว็บไซต์อื่นที่ระบุชื่อสาขา', government_register: 'ทะเบียนของหน่วยงานรัฐ',
+});
+/** A gym only the open map names: what that source says of it, and what it does not. */
+const MAP_ONLY_TH = Object.freeze({
+  listed: 'OpenStreetMap ระบุร้านนี้ และมีคนแก้ข้อมูลในแผนที่ตั้งแต่ปี 2566 ยังไม่ยืนยันว่าเปิดอยู่',
+  review: 'OpenStreetMap ระบุร้านนี้ แต่ไม่มีใครแก้ข้อมูลในแผนที่ตั้งแต่ปี 2566 จึงยังไม่นับ',
 });
 export const POINT_ROLE_TH = Object.freeze({
   store_source_point: 'จุดที่หน้าทางการของสาขาเผยแพร่',
@@ -101,6 +111,7 @@ export const POINT_ROLE_TH = Object.freeze({
   official_social_profile_map_point_historical: 'จุดจากโปรไฟล์โซเชียลทางการ',
   host_registry_reference_point: 'ตำแหน่งอ้างอิงของศูนย์การค้าในทะเบียน CityMETER ไม่ใช่ทางเข้าสาขา',
   external_host_reference_point: 'ตำแหน่งอ้างอิงของอาคาร',
+  openstreetmap_point: 'จุดของร้านใน OpenStreetMap',
 });
 /** Branch-list coverage of a brand (01_BRANDS.branch_coverage). Counts stay ours, never in the label. */
 export const COVERAGE_TH = Object.freeze({
@@ -138,7 +149,7 @@ export function provenance(ctx = {}, boundary = '', {trend = ''} = {}) {
   const brands = meta.readmeCheck?.brands;
   const latest = meta.latestBranchCheck > meta.checkedOn ? ` · ตรวจเพิ่มบางสาขา ${esc(thaiDate(meta.latestBranchCheck))}` : '';
   const clause = unit.mode === 'listed'
-    ? `สาขา = ${STATUS_UNIT.listed}${brands ? ` · ${num(brands)} แบรนด์ในชุดข้อมูล ไม่ใช่ทุกฟิตเนสในประเทศ` : ''}`
+    ? `สาขา = ${STATUS_UNIT.listed}${brands ? ` · ${num(brands)} แบรนด์${meta.independents ? ` และยิมหรือสตูดิโออิสระ ${num(meta.independents)} แห่ง` : ''}ในชุดข้อมูล ไม่ใช่ทุกฟิตเนสในประเทศ` : ''}`
     : unit.mode === 'all'
       ? 'รายการ = ทุกแถวในชุดข้อมูลทุกสถานะ ไม่ใช่จำนวนสาขาที่เปิด'
       : `รายการ = ${STATUS_UNIT[unit.mode] || 'แถวในชุดข้อมูล'} · นับแยกจากสาขาที่เปิดตามแหล่ง`;
@@ -204,8 +215,8 @@ function areaRanking(list, classOf, unit, {title, note = '', limit = 10, showPro
   return `<section class="panel-section" aria-labelledby="${esc(id)}">
     <div class="section-heading">${heading('area', title, id)}<span class="hint">${esc(note)}</span></div>
     <ol class="rank-list">${top.map((a, i) => {
-      const where = `${showProvince ? `${provinceName(a.province)} · ` : ''}${num(a.count)} ${unit.one} · ${num(a.brands)} แบรนด์`;
-      return `<li><button type="button" class="rank-row" data-action="select-area" data-id="${esc(a.id)}" aria-label="อันดับ ${i + 1} ${esc(placeName(a))} ${showProvince ? esc(provinceName(a.province)) : ''} ${num(a.count)} ${esc(unit.one)} ${num(a.brands)} แบรนด์">
+      const where = `${showProvince ? `${provinceName(a.province)} · ` : ''}${num(a.count)} ${unit.one} · ${namesOf(a, num)}`;
+      return `<li><button type="button" class="rank-row" data-action="select-area" data-id="${esc(a.id)}" aria-label="อันดับ ${i + 1} ${esc(placeName(a))} ${showProvince ? esc(provinceName(a.province)) : ''} ${num(a.count)} ${esc(unit.one)} ${esc(namesOf(a, num))}">
         <span class="rank-index data-number" aria-hidden="true">${i + 1}</span>
         <span class="rank-name">${esc(placeName(a))}<small>${esc(where)}</small></span>
         <span class="rank-track" aria-hidden="true"><span class="rank-fill" style="width:${Math.max(3, Math.round((a.count / max) * 100))}%;background:${esc(classOf(a))}"></span></span>
@@ -338,7 +349,7 @@ export function renderOverview({stands = '', insight, summary, overview, focusMo
   const narrowed = focusMode !== 'none' && count > 0 && summary.count !== overview.count;
   const metrics = `<section class="metrics" aria-label="${narrowed ? 'ตัวเลขของพื้นที่ที่โฟกัส' : 'ตัวเลขรวมของข้อมูลที่เลือก'}">
     ${metricTile(summary.count, `${unit.one}${narrowed ? ' ในโฟกัส' : ''}`, 'store')}
-    ${metricTile(summary.brands, `แบรนด์${narrowed ? ' ในโฟกัส' : ''}`, 'brand')}
+    ${brandTile(summary.brands, summary.independents, narrowed ? ' ในโฟกัส' : '')}
     ${metricTile(summary.areas, `${narrowed ? esc(w) : 'เขต/อำเภอ'}ที่พบ`, 'area')}
     ${metricTile(summary.provinces, 'จังหวัดที่พบ', 'province')}
   </section>${statusOthers(statusCounts, unit)}`;
@@ -390,7 +401,7 @@ export function renderArea(p, classOf, ctx = {}) {
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
       <p class="eyebrow">${esc(w.area)} · <button type="button" class="link-button" data-action="select-province" data-id="${esc(a.province)}">${esc(prov)}</button>${rankText ? ` · ${esc(rankText)}` : ''}</p>
       <h2>${esc(place)}</h2>${a.nameEn ? `<p class="subtle">${esc(a.nameEn)}</p>` : ''}
-      <div class="metrics compact">${metricTile(p.count, unit.one, 'store')}${metricTile(p.brandCount, 'แบรนด์', 'brand')}${metricTile(p.count ? pct(p.family.studio, p.count) : '—', 'สตูดิโอ', 'segment')}${metricTile(p.count && p.provincePlaced ? pct(p.count, p.provincePlaced) : '—', `ของ${prov}`, 'province')}</div>
+      <div class="metrics compact">${metricTile(p.count, unit.one, 'store')}${brandTile(p.brandCount, p.independents)}${metricTile(p.count ? pct(p.family.studio, p.count) : '—', 'สตูดิโอ', 'segment')}${metricTile(p.count && p.provincePlaced ? pct(p.count, p.provincePlaced) : '—', `ของ${prov}`, 'province')}</div>
       ${selectionNote(p, place, ctx)}
       ${p.count && p.provincePlaced ? `<p class="hint">${pct(p.count, p.provincePlaced)} = ${nw(`${num(p.count)} จาก ${num(p.provincePlaced)} ${esc(unit.one)}`)}ใน${esc(prov)}ที่ระบุ${esc(w.area)}ได้ · สตูดิโอ = เทรนนิ่ง/PT พิลาทิส คลาสบูทีค โยคะ มวย ปีนผา</p>` : ''}
       ${actionBar({kind: 'area', area: {place, province: prov}})}
@@ -401,7 +412,10 @@ export function renderArea(p, classOf, ctx = {}) {
   if (!p.count) return `${head}${trendSection(ctx)}${provenance(ctx, boundary, {trend: trendOf(ctx)})}`;
   const venues = p.venues.length ? `<section class="panel-section"><div class="section-heading">${heading('venue', 'ศูนย์การค้า')}<span class="hint">${num(p.venues.length)}</span></div>
       <ul class="outlet-list">${p.venues.map(v => `<li><button type="button" class="brand-row" data-action="select-venue" data-id="${esc(v.venue.id)}">${venueLogoMarkup(v.venue, {size: 'sm', className: 'row-logo'}) || `<i class="pictogram pic-venue row-pic" aria-hidden="true"></i>`}<span class="row-text"><strong>${esc(v.venue.name)}</strong><span class="row-meta">${num(v.count)} ${esc(unit.one)}${v.venue.nameTh ? ` · ${esc(v.venue.nameTh)}` : ''}</span></span></button></li>`).join('')}</ul></section>` : '';
-  return `${head}    <section class="panel-section"><div class="section-heading">${heading('brand', 'แบรนด์')}<span class="hint">${num(p.brands.length)}</span></div>${brandChips(p.brands, unit)}</section>
+  const brandPart = p.brandCount || !p.independents
+    ? `<section class="panel-section"><div class="section-heading">${heading('brand', 'แบรนด์')}<span class="hint">${num(p.brandCount)}</span></div>${brandChips(p.brands, unit)}${p.independents ? `<p class="hint">และยิมหรือสตูดิโออิสระอีก ${num(p.independents)} แห่ง อยู่ในรายชื่อด้านล่าง</p>` : ''}</section>`
+    : '';
+  return `${head}    ${brandPart}
     <section class="panel-section"><div class="section-heading">${heading('segment', 'รูปแบบ')}<span class="hint">${esc(unit.one)}</span></div>${groupBars(p.byGroup, p.count, unit)}</section>
     ${venues}
     <section class="panel-section"><div class="section-heading">${heading('store', unit.mode === 'listed' ? 'สาขา' : 'รายการ')}<span class="hint">${num(p.count)}</span></div>${storeList(p.rows.slice(0, listLimit), {unit})}
@@ -422,7 +436,7 @@ export function renderVenue(p, ctx = {}) {
       <div class="identity">${venueLogoMarkup(v, {size: 'lg', decorative: false}) || '<i class="pictogram pic-venue identity-pic" aria-hidden="true"></i>'}<div>
         <p class="eyebrow">ศูนย์การค้า${p.area ? ` · <button type="button" class="link-button" data-action="select-area" data-id="${esc(p.area.id)}">${esc(placeName(p.area))}</button> · ${esc(prov)}` : ''}</p>
         <h2>${esc(v.name)}</h2>${v.nameTh ? `<p class="subtle">${esc(v.nameTh)}</p>` : ''}</div></div>
-      <div class="metrics compact">${metricTile(p.count, unit.one, 'store')}${metricTile(p.brandCount, 'แบรนด์', 'brand')}</div>
+      <div class="metrics compact">${metricTile(p.count, unit.one, 'store')}${brandTile(p.brandCount, p.independents)}</div>
       ${brandStrip(p.rows)}
       <p class="hint">${p.inBuilding ? `${esc(unit.one)}ที่ผูกกับศูนย์การค้านี้ และที่จุดตกในอาคารเดียวกัน` : `${esc(unit.one)}ที่ชุดข้อมูลผูกกับศูนย์การค้านี้`}${p.all > p.linked ? ` · ผูกไว้ทุกสถานะ ${num(p.all)} รายการ` : ''}</p>
       ${actionBar({kind: 'venue', venue: v, area: p.area ? {place: placeName(p.area), province: prov} : null, point})}
@@ -450,7 +464,7 @@ export function renderBuilding(b, ctx = {}) {
       <button type="button" class="btn quiet back" data-action="back">กลับ</button>
       <p class="eyebrow"><i class="pictogram pic-building" aria-hidden="true"></i> อาคารบนแผนที่${b.area ? ` · <button type="button" class="link-button" data-action="select-area" data-id="${esc(b.area.id)}">${esc(area)}</button>` : ''}${height ? ` · ${esc(height)}` : ''}</p>
       <h2>${unit.mode === 'listed' ? 'สาขา' : 'รายการ'}ที่จุดตกในอาคารนี้</h2>
-      <div class="metrics compact">${metricTile(b.count, unit.one, 'store')}${metricTile(b.brandCount, 'แบรนด์', 'brand')}</div>
+      <div class="metrics compact">${metricTile(b.count, unit.one, 'store')}${brandTile(b.brandCount, b.independents)}</div>
       ${brandStrip(b.rows)}
       ${actionBar({kind: 'building', rows: b.rows, area: b.area ? {place: area, province: provinceName(b.area.province)} : null,
         point: withPoint ? {lat: withPoint.latitude, lon: withPoint.longitude, role: withPoint.pointRole === 'host_registry_reference_point' ? 'host' : 'point'} : null})}
@@ -471,7 +485,7 @@ export function renderStore(d, ctx = {}) {
   const coords = hasPoint(r) ? `${r.latitude.toFixed(6)}, ${r.longitude.toFixed(6)}` : '';
   const host = r.pointRole === 'host_registry_reference_point';
   const externalHost = r.pointRole === 'external_host_reference_point';
-  const attribution = externalHost ? ctx.meta?.externalHostPointAttribution : null;
+  const attribution = externalHost || r.pointRole === 'openstreetmap_point' ? ctx.meta?.externalHostPointAttribution : null;
   const areaChip = d.area
     ? `<button type="button" class="fact-chip" data-action="select-area" data-id="${esc(d.area.id)}"><i class="pictogram pic-area" aria-hidden="true"></i>${esc(w.area)}${esc(d.area.name)} · ${esc(prov)}</button>`
     : r.province ? `<button type="button" class="fact-chip" data-action="select-province" data-id="${esc(r.province)}"><i class="pictogram pic-province" aria-hidden="true"></i>${esc(prov)} · ระบุได้แค่จังหวัด</button>` : '<span class="fact-chip is-quiet">ไม่ระบุจังหวัด</span>';
@@ -503,7 +517,7 @@ export function renderStore(d, ctx = {}) {
         point: hasPoint(r) ? {lat: r.latitude, lon: r.longitude, role: host || externalHost ? 'host' : 'point'} : null})}
       <details class="source-details"><summary>แหล่ง สถานะ และพิกัด</summary>
         <dl class="facts">
-          <dt>สถานะ</dt><dd>${esc(STATUS_RAW_TH[r.statusRaw] || STATUS_TH[r.status] || '')}${statusUrl}</dd>
+          <dt>สถานะ</dt><dd>${esc((r.sourceType === 'openstreetmap' && MAP_ONLY_TH[r.status]) || STATUS_RAW_TH[r.statusRaw] || STATUS_TH[r.status] || '')}${statusUrl}</dd>
           <dt>พื้นที่</dt><dd>${esc(ADMIN_TH[r.admin] || '')}</dd>
           <dt>พิกัด</dt><dd>${point}</dd>
           <dt>แหล่ง</dt><dd>${esc(SOURCE_TYPE_TH[r.sourceType] || 'แหล่งทางการ')} · ตรวจ ${esc(thaiDate(r.checked))}<br><span class="hint data-number" title="รหัสสาขาในชุดข้อมูลนี้">รหัส ${esc(r.id)}</span></dd>

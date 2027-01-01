@@ -13,7 +13,7 @@ import {summarizeAreas, byCount, levelWords} from './areas.js';
 
 const COLLATOR = new Intl.Collator('th');
 /** Lists: by brand, then branch name — a neutral, stable order (no size or popularity data exists). */
-export const listOrder = (a, b) => COLLATOR.compare(a.brand?.name || '', b.brand?.name || '') || COLLATOR.compare(a.name, b.name) ||
+export const listOrder = (a, b) => COLLATOR.compare(a.brand?.name || a.name, b.brand?.name || b.name) || COLLATOR.compare(a.name, b.name) ||
   (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** Brands present in rows, most rows first. */
@@ -25,6 +25,8 @@ export function brandsIn(rows, limit = 12) {
 
 /** Distinct brands among rows (a total, never the length of a cut list). */
 export const distinctBrands = rows => new Set(rows.map(r => r.brand?.id).filter(Boolean)).size;
+/** Gyms of no brand among rows. */
+export const independentsIn = rows => rows.filter(r => !r.brand).length;
 
 /** Districts of a selection ranked by count (ties: distinct brands, then name). */
 export function rankAreas(rows, index, {province = ''} = {}) {
@@ -67,7 +69,7 @@ export function buildAreaProfile(scopeRows, areaId, index, groups, venues = []) 
     area, words: levelWords(area.province), count: mine.length, km2: area.km2, coverageState: selectionState(mine.length), scopeCount: scopeRows.length,
     rank: pos >= 0 ? pos + 1 : null, rankOf: ranking.length, rankProvince: posProvince >= 0 ? posProvince + 1 : null, rankProvinceOf: inProvince.length,
     provincePlaced, share: provincePlaced ? (mine.length / provincePlaced) * 100 : null,
-    points: mine.filter(hasPoint).length, ...mixOf(mine, groups), brands: brandsIn(mine, 40), brandCount: distinctBrands(mine), rows: [...mine].sort(listOrder),
+    points: mine.filter(hasPoint).length, ...mixOf(mine, groups), brands: brandsIn(mine, 40), brandCount: distinctBrands(mine), independents: independentsIn(mine), rows: [...mine].sort(listOrder),
     venues: venues.filter(v => v.district === areaId).map(v => ({venue: v, count: mine.filter(r => r.venue?.id === v.id).length})).filter(v => v.count),
   };
 }
@@ -161,7 +163,7 @@ export function buildVenueProfile(venueId, {allRows, scopeRows, index, groups, d
   const home = venueHome(venue, allRows, index);
   return {venue, area: home.area, areaFromRows: home.fromRows && Boolean(home.area), words: levelWords(home.province),
     rows, count: rows.length, linked: linked.length, inBuilding: rows.length - linked.length, all: all.length, building,
-    brandCount: distinctBrands(rows), ...mixOf(rows, groups)};
+    brandCount: distinctBrands(rows), independents: independentsIn(rows), ...mixOf(rows, groups)};
 }
 
 /**
@@ -174,7 +176,7 @@ export function buildBuildingProfile(sel, index, groups) {
   const area = index.byId.get(rows[0].area) || null;
   const areaIds = [...new Set(rows.map(r => r.area))];
   return {key: sel.key, kind: sel.kind || 'osm', rows, count: rows.length, area, areaCount: areaIds.length, words: levelWords(rows[0].province),
-    height: Number.isFinite(sel.height) ? sel.height : null, brands: brandsIn(rows, 6), brandCount: distinctBrands(rows), ...mixOf(rows, groups)};
+    height: Number.isFinite(sel.height) ? sel.height : null, brands: brandsIn(rows, 6), brandCount: distinctBrands(rows), independents: independentsIn(rows), ...mixOf(rows, groups)};
 }
 
 /** Store (branch) detail: the other branches of the brand in the scope, and same-format neighbours in the district. */

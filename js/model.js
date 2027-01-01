@@ -131,15 +131,15 @@ export function filterRows(rows, f = {}) {
 
 /** Counts for a selection (every number is a count of rows in the current unit). */
 export function summarize(rows) {
-  let points = 0, placed = 0, provinced = 0;
+  let points = 0, placed = 0, provinced = 0, independents = 0;
   const brands = new Set(), areas = new Set(), provinces = new Set();
   for (const r of rows) {
     if (hasPoint(r)) points++;
     if (r.area) { placed++; areas.add(r.area); }
     if (r.province) { provinced++; provinces.add(r.province); }
-    if (r.brand) brands.add(r.brand.id);
+    if (r.brand) brands.add(r.brand.id); else independents++;   // a gym of no brand: its own name is all there is
   }
-  return {count: rows.length, points, placed, provinced, brands: brands.size, areas: areas.size, provinces: provinces.size};
+  return {count: rows.length, points, placed, provinced, brands: brands.size, independents, areas: areas.size, provinces: provinces.size};
 }
 
 /** Rows per group for a selection (every group listed, zero kept as a measured 0). */

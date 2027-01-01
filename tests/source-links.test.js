@@ -26,7 +26,7 @@ test('a withheld source shows the site and the reason, never a dead link', () =>
 test('every branch whose evidence link is withheld stays, with its status and date, and its card names the site', () => {
   const held = data.rows.filter(r => r.urlSite);
   assert.equal(held.length, raw.cols.url.filter(i => i >= 0 && typeof raw.urls[i] !== 'string').length);
-  assert.equal(held.length, 8);
+  assert.equal(held.length, 11);
   for (const r of held) {
     assert.equal(r.url, '', r.id);
     assert.ok(r.status && /^\d{4}-\d\d-\d\d$/.test(r.checked), r.id);
